@@ -97,35 +97,14 @@ Oder einfach das Startskript nutzen:
 
 ---
 
-## 🔒 Sicherheit & Authentifizierung
+## 🔒 Sicherheit & Benutzerverwaltung
 
-Wenn VauKash im Netzwerk oder über das Internet erreichbar sein soll, stehen zwei integrierte Sicherheitsoptionen zur Verfügung:
+VauKash bringt ein integriertes Multi-User-System mit modernem Sicherheitskonzept mit:
 
-### 1. Passwort-Schutz (HTTP Basic Auth)
-Der einfachste Schutz direkt in VauKash ohne externe Dienste. Füge die Variable `AUTH_PASSWORD` zu deinem `docker-compose.yml` hinzu:
-
-```yaml
-environment:
-  - AUTH_PASSWORD=DeinSicheresPasswort
-  - AUTH_USERNAME=admin # Optional (Standard: admin)
-```
-
-Beim Aufrufen der Webseite im Browser wird automatisch nach Benutzername und Passwort gefragt.
-
-### 2. Authentik / Reverse Proxy Integration (Header Auth)
-Für das beste SSO-Erlebnis mit **Authentik**, Authelia, Traefik, Nginx Proxy Manager oder Caddy kann die Header-Authentifizierung aktiviert werden:
-
-```yaml
-environment:
-  - AUTHENTIK_ENABLED=true
-  - AUTH_HEADER_NAME=X-Authentik-Username # Optional (Standard: X-Authentik-Username)
-  - AUTH_PROXY_SECRET=MeinGeheimesProxySecret # Empfohlen: Schutz vor direktem Umgehen des Proxys
-```
-
-#### Authentik Konfiguration:
-1. Erstelle in Authentik einen **Proxy Provider** für VauKash (Forward Auth / Proxy Outpost).
-2. Authentik leitet angemeldete Benutzer weiter und setzt automatisch den Header `X-Authentik-Username`.
-3. *(Empfohlen)* Setze in Authentik den Header `X-Forwarded-Secret: MeinGeheimesProxySecret`, um direkte Anfragen an den Docker-Port (z. B. 8093) ohne Authentik abzublocken.
+* **Sicheres Passwort-Login:** Passwörter werden mittels PBKDF2-HMAC mit Salt und hoher Iterationsanzahl gehasht.
+* **Zero-Knowledge-Verschlüsselung der Benutzerdaten:** Die Datenbank jedes Benutzers wird serverseitig mit einem vom Benutzerpasswort abgeleiteten Schlüssel per **AES-GCM-256** verschlüsselt gespeichert (`.db.enc`).
+* **Sitzungsverwaltung:** Sichere Cookie-basierte Sessions mit automatischem Ablauf.
+* **Admin-Panel:** Der erste registrierte Benutzer wird automatisch Administrator und kann über `/admin.html` Registrierungen verwalten, Benutzer aktivieren/deaktivieren oder Passwörter zurücksetzen.
 
 ---
 
