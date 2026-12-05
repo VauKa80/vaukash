@@ -214,3 +214,9 @@ vaukash/
 ## 🧪 Testdaten zum Ausprobieren
 
 In der Weboberfläche unter **Einstellungen & Backup** befindet sich der Button **„Testdaten laden“**. Mit einem Klick werden realistische Buchungen der letzten Monate (Supermärkte, Miete, Gehalt, Streaming-Abos, Tankstelle) generiert, sodass alle Diagramme und Auswertungen sofort live ausprobiert werden können.
+
+---
+
+## 📄 Lizenz
+
+Dieses Projekt ist unter der **GNU Affero General Public License v3.0 (AGPL-3.0)** lizenziert. Weitere Details finden sich in der Datei [LICENSE](LICENSE).
