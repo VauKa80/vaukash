@@ -1,0 +1,5 @@
+fints>=5.0.1
+cryptography>=43.0.0
+requests>=2.31.0
+mt-940>=5.1.0
+sepaxml>=2.7.0

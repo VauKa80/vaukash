@@ -1,0 +1,34 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Databases and user data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.db.enc
+data/
+:memory:
+
+# Secrets and keys
+*.key
+.fints_secret.key
+.env
+.env.*
+
+# Logs
+*.log
+server.log
+
+# Archives and backups
+*.tar.gz
+*.zip
+*.bak
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

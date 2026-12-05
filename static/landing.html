@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="de" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VauKash - Deine Finanzen. Deine Daten. Deine Kontrolle.</title>
+  <meta name="description" content="VauKash ist die moderne, selbst gehostete Open-Source Finanzverwaltung. FinTS-Livebanking, automatische Kategorisierung, Tilgungspläne, Prognosen und 100% Privatsphäre.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  
+  <!-- Lokale Scripts ohne Drittanbieter-CDNs (100% DSGVO-konform) -->
+  <script src="/vendor/tailwindcss.js"></script>
+  <script src="/vendor/lucide.min.js"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              300: '#a5b4fc',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+              900: '#312e81',
+              950: '#1e1b4b',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .gradient-glow {
+      background: radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.18) 0%, rgba(15, 23, 42, 0) 70%);
+    }
+    .card-hover-effect {
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .card-hover-effect:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+    }
+    .code-block {
+      background-color: #0f172a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased selection:bg-brand-500 selection:text-white">
+
+  <!-- ========================================== -->
+  <!-- NAVIGATION BAR -->
+  <!-- ========================================== -->
+  <header class="sticky top-0 z-50 backdrop-blur-md bg-slate-950/80 border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img src="/favicon.svg" alt="VauKash Logo" class="w-9 h-9 rounded-xl shadow-md shadow-brand-500/20">
+        <div>
+          <span class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+            VauKash
+            <span class="text-[10px] font-semibold uppercase tracking-wider bg-brand-500/20 text-brand-300 border border-brand-500/30 px-2 py-0.5 rounded-full">Self-Hosted</span>
+          </span>
+        </div>
+      </div>
+
+      <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
+        <a href="#features" class="hover:text-white transition-colors">Funktionen</a>
+        <a href="#fints" class="hover:text-white transition-colors">FinTS & Import</a>
+        <a href="#privacy" class="hover:text-white transition-colors">Datenschutz</a>
+        <a href="#quickstart" class="hover:text-white transition-colors">Schnellstart</a>
+        <a href="#comparison" class="hover:text-white transition-colors">Vorteile</a>
+      </nav>
+
+      <div class="flex items-center gap-3">
+        <a href="/index.html" class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-500 rounded-lg shadow-sm hover:shadow-brand-500/25 transition-all">
+          <span>App öffnen</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================== -->
+  <!-- HERO SECTION -->
+  <!-- ========================================== -->
+  <section class="relative pt-16 pb-20 md:pt-24 md:pb-28 overflow-hidden gradient-glow">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
+      
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900 border border-slate-700/60 text-xs font-medium text-slate-300 mb-8 shadow-inner">
+        <span class="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Version 2.0 • 100% Open Source & Zero Cloud</span>
+      </div>
+
+      <h1 class="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white max-w-4xl mx-auto leading-tight sm:leading-none">
+        Deine Finanzen. Deine Daten.<br>
+        <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-400 via-indigo-300 to-emerald-400">Volle Kontrolle auf deinem Server.</span>
+      </h1>
+
+      <p class="mt-6 text-lg sm:text-xl text-slate-300 max-w-2xl mx-auto font-normal leading-relaxed">
+        VauKash ist die moderne Finanzsoftware für Self-Hoster: Automatischer FinTS-Bankabruf, intelligente Regelerkennung, Tilgungspläne, Cashflow-Prognosen & responsive PWA – ohne Drittanbieter-Abo.
+      </p>
+
+      <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <a href="/index.html" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 text-base font-semibold text-white bg-brand-600 hover:bg-brand-500 rounded-xl shadow-lg shadow-brand-600/30 transition-all">
+          <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          <span>Direkt zur Weboberfläche</span>
+        </a>
+        <a href="#quickstart" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 text-base font-medium text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl transition-all">
+          <i data-lucide="terminal" class="w-5 h-5"></i>
+          <span>Docker Schnellstart</span>
+        </a>
+      </div>
+
+      <!-- Quick Trust Badges -->
+      <div class="mt-12 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl mx-auto text-left">
+        <div class="flex items-center gap-3 bg-slate-900/60 border border-slate-800/80 rounded-lg p-3">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </div>
+          <div class="text-xs">
+            <div class="font-semibold text-white">100% Lokal</div>
+            <div class="text-slate-400">Keine Cloud-Pflicht</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 bg-slate-900/60 border border-slate-800/80 rounded-lg p-3">
+          <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-400 flex items-center justify-center shrink-0">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </div>
+          <div class="text-xs">
+            <div class="font-semibold text-white">FinTS / HBCI</div>
+            <div class="text-slate-400">Live-Sync mit Banken</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 bg-slate-900/60 border border-slate-800/80 rounded-lg p-3">
+          <div class="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center shrink-0">
+            <i data-lucide="cpu" class="w-4 h-4"></i>
+          </div>
+          <div class="text-xs">
+            <div class="font-semibold text-white">Regel-Engine</div>
+            <div class="text-slate-400">Auto-Kategorisierung</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 bg-slate-900/60 border border-slate-800/80 rounded-lg p-3">
+          <div class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center shrink-0">
+            <i data-lucide="smartphone" class="w-4 h-4"></i>
+          </div>
+          <div class="text-xs">
+            <div class="font-semibold text-white">PWA Ready</div>
+            <div class="text-slate-400">Desktop & Mobile App</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- HERO PREVIEW INTERFACE MOCK -->
+  <!-- ========================================== -->
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 sm:-mt-10 mb-24">
+    <div class="rounded-2xl border border-slate-800 bg-slate-900/90 shadow-2xl p-2 sm:p-4 backdrop-blur-xl ring-1 ring-white/10">
+      <!-- Window header -->
+      <div class="flex items-center justify-between px-3 py-2 border-b border-slate-800/80 text-xs text-slate-400">
+        <div class="flex items-center gap-2">
+          <div class="w-3 h-3 rounded-full bg-rose-500/80"></div>
+          <div class="w-3 h-3 rounded-full bg-amber-500/80"></div>
+          <div class="w-3 h-3 rounded-full bg-emerald-500/80"></div>
+          <span class="ml-2 font-mono text-slate-400 text-[11px]">vaukash • Finanz-Dashboard</span>
+        </div>
+        <div class="hidden sm:flex items-center gap-2 font-mono text-[11px] bg-slate-950 px-2.5 py-1 rounded border border-slate-800">
+          <span class="text-emerald-400">● FinTS Verbunden</span>
+          <span class="text-slate-500">|</span>
+          <span>SQLite AES-256</span>
+        </div>
+      </div>
+
+      <!-- Mock Content inside window -->
+      <div class="p-4 sm:p-6 space-y-5">
+        <!-- Metric Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 sm:p-4">
+            <span class="text-[11px] font-medium text-slate-400 uppercase tracking-wide">Gesamtvermögen</span>
+            <div class="text-xl sm:text-2xl font-bold text-white mt-1">28.450,20 €</div>
+            <span class="text-xs text-emerald-400 font-medium flex items-center gap-1 mt-1">
+              <i data-lucide="trending-up" class="w-3.5 h-3.5"></i> +1.420 € diesen Monat
+            </span>
+          </div>
+
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 sm:p-4">
+            <span class="text-[11px] font-medium text-slate-400 uppercase tracking-wide">Einnahmen (März)</span>
+            <div class="text-xl sm:text-2xl font-bold text-emerald-400 mt-1">+3.850,00 €</div>
+            <span class="text-xs text-slate-400 font-medium block mt-1">Gehalt & Zinsen</span>
+          </div>
+
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 sm:p-4">
+            <span class="text-[11px] font-medium text-slate-400 uppercase tracking-wide">Ausgaben (März)</span>
+            <div class="text-xl sm:text-2xl font-bold text-rose-400 mt-1">-2.140,50 €</div>
+            <span class="text-xs text-slate-400 font-medium block mt-1">54 Buchungen</span>
+          </div>
+
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 sm:p-4">
+            <span class="text-[11px] font-medium text-slate-400 uppercase tracking-wide">Sparquote</span>
+            <div class="text-xl sm:text-2xl font-bold text-indigo-400 mt-1">44,4 %</div>
+            <span class="text-xs text-slate-400 font-medium block mt-1">Ziel: 35 % erreicht</span>
+          </div>
+        </div>
+
+        <!-- Sample Transaction row preview -->
+        <div class="border border-slate-800 rounded-xl bg-slate-950/50 overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between text-xs font-semibold text-slate-400">
+            <span>Zuletzt erfasste Buchungen</span>
+            <span class="text-brand-400">Automatisch kategorisiert</span>
+          </div>
+          <div class="divide-y divide-slate-800/60 text-xs sm:text-sm">
+            <div class="px-4 py-3 flex items-center justify-between hover:bg-slate-900/40 transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+                  <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <div class="font-medium text-white">REWE Markt Hamburg</div>
+                  <div class="text-xs text-slate-400">Girokonto • Gestern</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-[11px] bg-slate-800 text-slate-300 border border-slate-700">Lebensmittel</span>
+                <span class="font-semibold text-rose-400">-64,80 €</span>
+              </div>
+            </div>
+
+            <div class="px-4 py-3 flex items-center justify-between hover:bg-slate-900/40 transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+                  <i data-lucide="briefcase" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <div class="font-medium text-white">Arbeitgeber GmbH (Gehalt)</div>
+                  <div class="text-xs text-slate-400">Girokonto • 01.03.</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-[11px] bg-emerald-950/60 text-emerald-300 border border-emerald-800/60">Einkommen</span>
+                <span class="font-semibold text-emerald-400">+3.450,00 €</span>
+              </div>
+            </div>
+
+            <div class="px-4 py-3 flex items-center justify-between hover:bg-slate-900/40 transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
+                  <i data-lucide="home" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <div class="font-medium text-white">Baufinanzierung Sparkasse</div>
+                  <div class="text-xs text-slate-400">Darlehenskonto • Tilgung Rate #36</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-[11px] bg-purple-950/60 text-purple-300 border border-purple-800/60">Darlehen / Tilgung</span>
+                <span class="font-semibold text-slate-200">-850,00 €</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- KEY FEATURES GRID -->
+  <!-- ========================================== -->
+  <section id="features" class="py-20 bg-slate-900/40 border-y border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <div class="text-center max-w-3xl mx-auto mb-16">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-brand-400 mb-2">Leistungsstarke Tools</h2>
+        <p class="text-3xl sm:text-4xl font-bold text-white tracking-tight">Alles für dein intelligentes Finanz-Cockpit</p>
+        <p class="mt-4 text-base text-slate-400">
+          Entwickelt für Nutzer, die keine Kompromisse bei Flexibilität, Datenschutz und Funktionsumfang eingehen möchten.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+        
+        <!-- Feature 1: Multi-Account & Loans -->
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-6 card-hover-effect">
+          <div class="w-12 h-12 rounded-xl bg-brand-500/10 text-brand-400 flex items-center justify-center mb-5">
+            <i data-lucide="landmark" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">Multi-Konto & Kredite</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            Verwalte Girokonten, Tagesgeld, PayPal, Bargeld und Kredite. Bestimme flexibel, ob Darlehen das liquide Vermögen mindern oder separat als Restschuld überwacht werden.
+          </p>
+        </div>
+
+        <!-- Feature 2: FinTS Live Sync -->
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-6 card-hover-effect">
+          <div class="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-5">
+            <i data-lucide="zap" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">FinTS / HBCI Live-Banking</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            Hole Umsätze per Knopfdruck direkt bei deiner deutschen Bank ab (Sparkasse, ING, Volksbank, DKB u.v.m.) – mit Unterstützung für chipTAN, pushTAN und SMS-TAN.
+          </p>
+        </div>
+
+        <!-- Feature 3: Smart Rule Engine -->
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-6 card-hover-effect">
+          <div class="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center mb-5">
+            <i data-lucide="wand-2" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">Automatische Regel-Engine</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            Erstelle Regeln mit Suchbegriffen oder regulären Ausdrücken (Regex). Umsätze werden automatisch mit Kategorien und Labels versehen. Mit 1-Klick-Schnellregel für neue Buchungen.
+          </p>
+        </div>
+
+        <!-- Feature 4: Amortization & Loans -->
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-6 card-hover-effect">
+          <div class="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center mb-5">
+            <i data-lucide="calculator" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">Tilgungspläne & Annuitäten</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            Berechne Annuitätendarlehen mit Zins- und Tilgungsanteil. Verknüpfe monatliche Ratenzahlungen direkt mit Ratenplänen für eine exakte Soll-Ist-Kontrolle.
+          </p>
+        </div>
+
+        <!-- Feature 5: Forecast & Budgeting -->
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-6 card-hover-effect">
+          <div class="w-12 h-12 rounded-xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center mb-5">
+            <i data-lucide="trending-up" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">Cashflow & Monats-Prognose</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            Sieh bereits zu Monatsbeginn, welche wiederkehrenden Fixkosten, Verträge und Tilgungen noch anstehen. Verhindert böse Überraschungen auf dem Girokonto.
+          </p>
+        </div>
+
+        <!-- Feature 6: CSV Importer & Duplicate Guard -->
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-6 card-hover-effect">
+          <div class="w-12 h-12 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center mb-5">
+            <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">CSV-Import & Dubletten-Schutz</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            Importiere CSV-Kontoauszüge mit Spalten-Mapping und Format-Erkennung. Der kryptografische SHA-256 Dublettenschutz verhindert doppelte Buchungen zuverlässig.
+          </p>
+        </div>
+
+        <!-- Feature 7: Advanced Filtering & Presets -->
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-6 card-hover-effect">
+          <div class="w-12 h-12 rounded-xl bg-rose-500/10 text-rose-400 flex items-center justify-center mb-5">
+            <i data-lucide="sliders-horizontal" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">Gespeicherte Filter & Multi-Labels</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            Filtere nach mehreren Labels & Kategorien gleichzeitig. Speichere komplexe Abfragen als Presets mit dynamischem Zeitbezug (z. B. „Letzter Monat“ oder „Unterhalt“).
+          </p>
+        </div>
+
+        <!-- Feature 8: Deep Visual Analytics -->
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-6 card-hover-effect">
+          <div class="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center mb-5">
+            <i data-lucide="pie-chart" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">Interaktive Diagramme & Trends</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            Analysiere Ausgaben nach Donut-Charts, Monatsbalken, Label-Verteilung und Vermögensentwicklung im Zeitverlauf. Mit PDF-Export für Steuerunterlagen.
+          </p>
+        </div>
+
+        <!-- Feature 9: Mobile First PWA -->
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-6 card-hover-effect">
+          <div class="w-12 h-12 rounded-xl bg-teal-500/10 text-teal-400 flex items-center justify-center mb-5">
+            <i data-lucide="smartphone" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">Vollwertige PWA für iOS & Android</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            Auf dem Desktop eine mächtige Tabellen-App, auf dem Handy eine native Kachelansicht mit Bottom-Bar. Installierbar als Web-App ohne App-Store-Zwang.
+          </p>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- FINTS & BANK SYNC HIGHLIGHT -->
+  <!-- ========================================== -->
+  <section id="fints" class="py-20 bg-slate-950">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-xs font-semibold text-emerald-400 mb-4">
+            <i data-lucide="shield" class="w-3.5 h-3.5"></i> Direktverbindung ohne Mittelsmann
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-bold text-white tracking-tight leading-tight">
+            Bankabgleich wie bei Profis.<br>
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-brand-400">Direkt via FinTS / HBCI Protokoll.</span>
+          </h2>
+          <p class="mt-4 text-slate-300 text-base leading-relaxed">
+            Viele Finanz-Apps leiten deine sensiblen Bankzugangsdaten über Drittanbieter-Server (Aggregatoren). Bei VauKash verbindet sich dein eigener Server <strong>direkt</strong> mit dem FinTS-Endpunkt deiner Bank.
+          </p>
+
+          <ul class="mt-6 space-y-4 text-sm text-slate-300">
+            <li class="flex items-start gap-3">
+              <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"></i>
+              <span><strong>Deutsche Bankenstandards:</strong> Unterstützung für Sparkasse, Volksbank, ING, DKB, Commerzbank u.a.</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"></i>
+              <span><strong>Zwei-Faktor-Authentifizierung (2FA):</strong> Kompatibel mit modernen TAN-Verfahren wie pushTAN oder photoTAN.</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"></i>
+              <span><strong>Sichere Verschlüsselung:</strong> PINs werden AES-256 verschlüsselt auf deinem Speicher abgelegt oder optional nur temporär im RAM gehalten.</span>
+            </li>
+          </ul>
+
+          <div class="mt-8 flex gap-4">
+            <a href="/index.html" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-slate-900 border border-slate-700 hover:border-slate-600 transition-colors">
+              <i data-lucide="settings" class="w-4 h-4"></i> FinTS Konto einrichten
+            </a>
+          </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+          <div class="absolute -right-10 -bottom-10 w-60 h-60 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+          <div class="flex items-center justify-between pb-4 border-b border-slate-800 text-xs font-mono text-slate-400">
+            <span>Bankverbindung synchronisieren</span>
+            <span class="text-emerald-400">TLS 1.3 Verschlüsselt</span>
+          </div>
+
+          <div class="mt-6 space-y-4 text-sm font-mono">
+            <div class="bg-slate-950 p-3.5 rounded-lg border border-slate-800">
+              <div class="text-xs text-slate-500">Bankleitzahl / Institut</div>
+              <div class="text-white font-semibold">Sparkasse (BLZ: 20050550)</div>
+            </div>
+            <div class="bg-slate-950 p-3.5 rounded-lg border border-slate-800">
+              <div class="text-xs text-slate-500">Sicherheitsverfahren</div>
+              <div class="text-white font-semibold">pushTAN 2.0 (App Freigabe)</div>
+            </div>
+            <div class="bg-emerald-950/30 border border-emerald-800/50 p-3.5 rounded-lg flex items-center justify-between">
+              <div>
+                <div class="text-xs text-emerald-400 font-semibold">Synchronisation erfolgreich</div>
+                <div class="text-xs text-slate-300">24 neue Umsätze eingelesen & kategorisiert</div>
+              </div>
+              <i data-lucide="check" class="w-5 h-5 text-emerald-400"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- PRIVACY & SECURITY FIRST -->
+  <!-- ========================================== -->
+  <section id="privacy" class="py-20 bg-slate-900/30 border-t border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <div class="text-center max-w-3xl mx-auto mb-16">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-2">Privatsphäre ohne Kompromisse</h2>
+        <p class="text-3xl sm:text-4xl font-bold text-white tracking-tight">Finanzdaten gehören nicht in fremde Hände</p>
+        <p class="mt-4 text-base text-slate-400">
+          Keine Tracker, keine Cloud-Zwänge, kein Verkauf deiner Einkaufs- und Konsummuster.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-6">
+          <div class="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-4">
+            <i data-lucide="database" class="w-5 h-5"></i>
+          </div>
+          <h3 class="text-lg font-semibold text-white mb-2">Lokale SQLite Datenbank</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            Alle Transaktionen, Konten und Regeln liegen in einer einzigen SQLite-Datei. Kein schwerer Datenbankserver, sofortiges Backup per 1-Klick-Download.
+          </p>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-6">
+          <div class="w-10 h-10 rounded-lg bg-brand-500/10 text-brand-400 flex items-center justify-center mb-4">
+            <i data-lucide="lock" class="w-5 h-5"></i>
+          </div>
+          <h3 class="text-lg font-semibold text-white mb-2">Authentik & Basic Auth</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            Unterstützt HTTP Basic Auth sowie native Header-Authentifizierung für Reverse-Proxies (Authentik, Authelia, Traefik, Caddy) für nahtloses Single Sign-On (SSO).
+          </p>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-6">
+          <div class="w-10 h-10 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center mb-4">
+            <i data-lucide="eye-off" class="w-5 h-5"></i>
+          </div>
+          <h3 class="text-lg font-semibold text-white mb-2">Null Telemetrie</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            Keine Analytics-Skripte, kein Phone-Home und keine Tracking-Pixel. Was du kaufst und wie viel du sparst, sieht nur eine Person: du selbst.
+          </p>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- COMPARISON TABLE -->
+  <!-- ========================================== -->
+  <section id="comparison" class="py-20 bg-slate-950">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <div class="text-center mb-12">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-brand-400 mb-2">Vergleich</h2>
+        <p class="text-3xl font-bold text-white tracking-tight">Warum VauKash?</p>
+      </div>
+
+      <div class="overflow-x-auto border border-slate-800 rounded-2xl bg-slate-900/50">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-900 text-xs uppercase text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-4 px-6">Merkmal</th>
+              <th class="py-4 px-6 text-brand-400 font-bold">VauKash</th>
+              <th class="py-4 px-6 text-slate-500">Klassische Cloud-Finanz-Apps</th>
+              <th class="py-4 px-6 text-slate-500">Excel / Tabellen</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800 text-slate-300">
+            <tr>
+              <td class="py-4 px-6 font-medium text-white">Datenhoheit</td>
+              <td class="py-4 px-6 text-emerald-400 font-semibold flex items-center gap-1.5"><i data-lucide="check" class="w-4 h-4"></i> 100% lokal / On-Premise</td>
+              <td class="py-4 px-6 text-rose-400">Drittanbieter-Cloud</td>
+              <td class="py-4 px-6 text-emerald-400">Lokal</td>
+            </tr>
+            <tr>
+              <td class="py-4 px-6 font-medium text-white">Laufende Kosten</td>
+              <td class="py-4 px-6 text-emerald-400 font-semibold flex items-center gap-1.5"><i data-lucide="check" class="w-4 h-4"></i> 0 € (Kostenlos & Open Source)</td>
+              <td class="py-4 px-6 text-rose-400">30 - 100 € pro Jahr (Abo)</td>
+              <td class="py-4 px-6 text-emerald-400">0 €</td>
+            </tr>
+            <tr>
+              <td class="py-4 px-6 font-medium text-white">FinTS / HBCI Live-Sync</td>
+              <td class="py-4 px-6 text-emerald-400 font-semibold flex items-center gap-1.5"><i data-lucide="check" class="w-4 h-4"></i> Integriert</td>
+              <td class="py-4 px-6 text-emerald-400">Oft nur via Fremd-Aggregator</td>
+              <td class="py-4 px-6 text-rose-400"><i data-lucide="x" class="w-4 h-4 text-rose-500 inline"></i> Manuell</td>
+            </tr>
+            <tr>
+              <td class="py-4 px-6 font-medium text-white">Auto-Kategorisierung</td>
+              <td class="py-4 px-6 text-emerald-400 font-semibold flex items-center gap-1.5"><i data-lucide="check" class="w-4 h-4"></i> Freie Regeln & Regex</td>
+              <td class="py-4 px-6">Starr vorgegeben</td>
+              <td class="py-4 px-6 text-rose-400"><i data-lucide="x" class="w-4 h-4 text-rose-500 inline"></i> Manuelle Pflege</td>
+            </tr>
+            <tr>
+              <td class="py-4 px-6 font-medium text-white">Darlehens- & Tilgungspläne</td>
+              <td class="py-4 px-6 text-emerald-400 font-semibold flex items-center gap-1.5"><i data-lucide="check" class="w-4 h-4"></i> Mit Ratenzuordnung</td>
+              <td class="py-4 px-6 text-slate-400">Selten vorhanden</td>
+              <td class="py-4 px-6">Aufwendige Formeln</td>
+            </tr>
+            <tr>
+              <td class="py-4 px-6 font-medium text-white">Mobile Nutzung (PWA)</td>
+              <td class="py-4 px-6 text-emerald-400 font-semibold flex items-center gap-1.5"><i data-lucide="check" class="w-4 h-4"></i> Responsiv & Homescreen-App</td>
+              <td class="py-4 px-6 text-emerald-400">Native App</td>
+              <td class="py-4 px-6 text-rose-400">Sehr unübersichtlich</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- QUICKSTART / DEPLOYMENT -->
+  <!-- ========================================== -->
+  <section id="quickstart" class="py-20 bg-slate-900/40 border-t border-slate-800">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <div class="text-center mb-12">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-brand-400 mb-2">Einfach installiert</h2>
+        <p class="text-3xl font-bold text-white tracking-tight">In 60 Sekunden startklar</p>
+        <p class="mt-3 text-slate-400">Wähle die für dein Setup passende Variante.</p>
+      </div>
+
+      <div class="space-y-6">
+        
+        <!-- Docker Compose -->
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <i data-lucide="container" class="w-5 h-5 text-brand-400"></i>
+              <h3 class="font-bold text-white text-base">Option 1: Docker Compose (Empfohlen)</h3>
+            </div>
+            <span class="text-xs bg-brand-500/10 text-brand-300 border border-brand-500/20 px-2 py-0.5 rounded">Schnellste Methode</span>
+          </div>
+          
+          <pre class="code-block p-4 rounded-xl text-xs text-slate-300 overflow-x-auto leading-relaxed border border-slate-800"><code>services:
+  vaukash:
+    image: vaukash:latest
+    container_name: vaukash
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - vaukash_data:/app/data
+
+volumes:
+  vaukash_data:</code></pre>
+          
+          <div class="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-400">
+            <span>Terminal-Befehl: <code class="text-emerald-400 font-mono">docker compose up -d</code></span>
+            <span>Danach erreichbar unter: <code class="text-brand-300 font-mono">http://localhost:8080</code></span>
+          </div>
+        </div>
+
+        <!-- Python Native -->
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-6">
+          <div class="flex items-center gap-2 mb-4">
+            <i data-lucide="terminal" class="w-5 h-5 text-emerald-400"></i>
+            <h3 class="font-bold text-white text-base">Option 2: Direkt mit Python (Ohne Docker)</h3>
+          </div>
+          <p class="text-xs text-slate-400 mb-3">
+            Dank Python Standard-Bibliotheken läuft VauKash ohne schwere Frameworks:
+          </p>
+          <pre class="code-block p-4 rounded-xl text-xs text-slate-300 overflow-x-auto border border-slate-800 font-mono">git clone https://github.com/dein-repo/vaukash.git
+cd vaukash
+python3 main.py</pre>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- CTA BANNER -->
+  <!-- ========================================== -->
+  <section class="py-16 bg-gradient-to-b from-slate-950 to-brand-950/60 border-t border-slate-800 text-center">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+      <h2 class="text-3xl font-extrabold text-white">Bereit für deine eigene Finanzkontrolle?</h2>
+      <p class="mt-4 text-base text-slate-300 max-w-xl mx-auto">
+        Starte jetzt die Anwendung oder lade die Testdaten in den Einstellungen, um alle Features live zu erleben.
+      </p>
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <a href="/index.html" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 text-base font-semibold text-white bg-brand-600 hover:bg-brand-500 rounded-xl shadow-lg shadow-brand-600/30 transition-all">
+          <i data-lucide="external-link" class="w-5 h-5"></i>
+          <span>VauKash Anwendung starten</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- FOOTER -->
+  <!-- ========================================== -->
+  <footer class="py-8 bg-slate-950 border-t border-slate-800 text-xs text-slate-400">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-2">
+        <img src="/favicon.svg" alt="VauKash" class="w-5 h-5">
+        <span class="font-medium text-slate-300">VauKash</span>
+        <span>• Self-Hosted Personal Finance</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <span>100% Freie Software • Deine Daten bleiben bei dir</span>
+        <span class="text-slate-600">|</span>
+        <a href="/impressum.html#impressum" class="hover:text-white transition-colors underline-offset-4 hover:underline">Impressum</a>
+        <a href="/impressum.html#datenschutz" class="hover:text-white transition-colors underline-offset-4 hover:underline">Datenschutz</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Lucide Icons initialisieren
+    lucide.createIcons();
+  </script>
+</body>
+</html>

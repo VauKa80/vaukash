@@ -1,0 +1,219 @@
+# VauKash 💰
+
+Eine moderne, leichtgewichtige und selbst gehostete Finanzverwaltungssoftware für den **Docker-Container** (oder direkt mit Python).
+
+Optimiert für den **Desktop** mit umfangreichen Tabellen und Filtern, aber responsiv gestaltet für das **Smartphone** mit einer reduzierten, übersichtlichen Kachelansicht.
+
+---
+
+## ✨ Hauptfunktionen
+
+### 1. 🏦 Mehrere Konten verwalten (Vollständig editierbar & Kredite)
+* **Beliebige Kontenarten:** Girokonto, Tagesgeld, Kreditkarte, PayPal, Bargeld sowie **Kredite / Darlehen**.
+* **Editierbar:** Name, Farbe, Icon und der **Anfangssaldo** können jederzeit nachträglich geändert werden.
+* **Kredit- & Darlehen-Modus:** Bei jedem Konto kann festgelegt werden, ob der Saldo in das **Gesamtvermögen** einfließen soll:
+  * *Aktiviert (Standard):* Saldo zählt zum liquiden Vermögen.
+  * *Deaktiviert (z. B. für Kredite):* Der negative Anfangssaldo (z. B. `-20.000 €`) verfälscht nicht das liquide Vermögen, monatliche Tilgungsüberweisungen reduzieren die Restschuld und der noch offene Restbetrag wird separat und in Echtzeit angezeigt.
+* **Echtzeit-Salden & Filter:** Gesamt- oder Einzelkonto-Filterung für alle Buchungen und Statistiken.
+
+### 2. 📂 Flexibler CSV-Import mit Dubletten-Schutz
+* **Automatische Erkennung:** Erkennt Trennzeichen (Semikolon `;`, Komma `,`, Tabulator `\t`), deutsche Zahlenformate (`1.234,56 €`) und unterschiedliche Datumsformate.
+* **Vorlagen & Voransicht:** Integrierte Profile für gängige Banken (Sparkasse, ING, DKB, PayPal) sowie interaktives Spalten-Mapping mit Live-Vorschau vor dem Import.
+* **Dubletten-Erkennung:** Berechnet einen kryptografischen Hashwert (SHA-256) aus Datum, Betrag, Empfänger und Zweck – bereits importierte Buchungen werden beim erneuten Einlesen automatisch übersprungen.
+
+### 3. ⚡ Automatische Kategorisierung (Regel-Engine)
+* Automatische Zuweisung von Kategorien und Labels anhand frei konfigurierbarer Regeln (z. B. *„Wenn Text ‚Rewe‘ enthält $\rightarrow$ Lebensmittel & Haushalt + Gemeinsam“*).
+* Unterstützt Textsuche (`contains`), reguläre Ausdrücke (`regex`) und exakte Treffer (`exact`).
+* **Schnellregel:** Bei jeder Buchung kann mit einem Klick (*„Daraus automatische Regel erstellen“*) eine Regel für zukünftige Buchungen angelegt werden.
+* **Nachträgliche Anwendung:** Bestehende unkategorisierte Buchungen können jederzeit mit einem Klick nach den aktuellen Regeln aktualisiert werden.
+
+### 4. 🗂️ Flexible Kategorien & Unterkategorien
+* **Vollständig editierbar:** Hauptkategorien und Unterkategorien können jederzeit erstellt, umbenannt, farblich angepasst oder gelöscht werden.
+* **Hierarchische Struktur:** Beliebig viele Unterkategorien unter einer Hauptkategorie (z. B. *Wohnen & Miete $\rightarrow$ Miete / Kredit, Strom & Gas, Internet & Rundfunk*).
+* **Intelligente Filterung:** Wird nach einer Hauptkategorie gefiltert, werden automatisch auch alle Buchungen ihrer Unterkategorien erfasst.
+* **Sauberes Löschen:** Beim Löschen einer Kategorie werden bestehende Buchungen sicher auf *„Ohne Kategorie“* belassen, sodass keine Buchungsdaten verloren gehen.
+
+### 5. 🏷️ Flexible Labels & Verschlagwortung
+* Weise jeder Buchung beliebig viele Labels zu (z. B. *Urlaub*, *Haushalt*, *Gemeinsam*, *Auto*).
+* Ermöglicht individuelle Verschlagwortung für schnelle Filterung und transparente Auswertungen.
+
+### 6. 🔍 Erweiterte Filterung, Mehrfachauswahl & Gespeicherte Filter
+* **Mehrfachauswahl für Labels:** Wähle mehrere Labels gleichzeitig aus, um alle relevanten Ausgaben auf einen Blick zu bündeln.
+* **Mehrfachauswahl für Kategorien:** Mehrere Haupt- und Unterkategorien gleichzeitig filtern (oder explizit *„Ohne Kategorie“*).
+* **Gespeicherte Filter (Presets):** Speichere zusammengestellte Filterkombinationen (z. B. *„Unterhalt Kinder“* mit Zeitraum *Letzter Monat*) dauerhaft in der Datenbank.
+  * Beim Auswählen wird der Zeitraum (z. B. *Letzter Monat*) **dynamisch** auf den aktuellen Monat bezogen!
+* **Automatischer Summenrechner:** Über der Umsatzliste zeigt ein Info-Banner sofort die **exakte Gesamtsumme und Buchungsanzahl** der aktuellen Filterauswahl an (z. B. *„Gefilterte Umsätze: 14 Buchungen • Summe dieser Auswahl: -420,50 €“*).
+* **Schnell-Chips:** Aktive Filter werden als Chips angezeigt und können mit einem Klick auf `✕` einzeln entfernt oder per *„Zurücksetzen“* komplett geleert werden.
+
+### 7. 📊 Grafische Auswertung & Charts
+* **KPI-Karten:** Gesamtvermögen, Einnahmen, Ausgaben, Sparquote.
+* **Einnahmen vs. Ausgaben über Zeit:** Interaktives Monatsbalken-Diagramm.
+* **Ausgaben nach Kategorien:** Interaktives Donut-Diagramm mit prozentualer Aufschlüsselung.
+* **Ausgaben nach Labels:** Balkendiagramm und detaillierte Auswertungstabelle zur Verteilung der Ausgaben auf Labels.
+
+### 8. 📱 Desktop-optimiert & Handy- / Tablet-tauglich (PWA)
+* **Desktop:** Vollständige Sidebar, detaillierte Buchungstabelle mit Mehrfachauswahl, Sortierung, Suchleiste und Nebeneinander-Darstellung der Charts.
+* **Handy (Mobile):** Feste Bottom-Navigation, reduzierte Buchungs-Karten (nur Empfänger, Kategorie, Datum, Betrag und Label-Badge – ohne störenden Spaltenballast) für maximale Übersicht unterwegs.
+* **Tablet / Android Chrome-App (PWA):** Kann in Google Chrome als vollwertige Web-App installiert werden (eigenes Icon auf dem Homescreen, Vollbild ohne Adressleiste und separater App-Task).
+
+### 9. 🔒 Datensicherheit & 1-Klick-Backup
+* 100 % lokal ohne Cloud-Abhängigkeiten.
+* Alle Daten liegen in einer persistenten SQLite-Datei unter `./data/vaukash.db`.
+* 1-Klick-Download der gesamten Datenbank für Backups unter *Einstellungen*.
+
+---
+
+## 🚀 Schnellstart
+
+### Option A: Mit Docker (Empfohlen)
+
+```bash
+# Im Projektverzeichnis ausführen:
+docker compose up -d --build
+```
+
+Die Anwendung ist anschließend erreichbar unter:
+👉 **[http://localhost:8080](http://localhost:8080)**
+
+Zum Stoppen:
+```bash
+docker compose down
+```
+
+---
+
+### Option B: Direkt mit Python (ohne Docker / ohne externe Bibliotheken)
+
+Das Backend benötigt dank Standard-Bibliotheken **keine** `pip install`-Abhängigkeiten:
+
+```bash
+python3 main.py
+```
+
+Oder einfach das Startskript nutzen:
+```bash
+./start.sh
+```
+
+---
+
+## 🔒 Sicherheit & Authentifizierung
+
+Wenn VauKash im Netzwerk oder über das Internet erreichbar sein soll, stehen zwei integrierte Sicherheitsoptionen zur Verfügung:
+
+### 1. Passwort-Schutz (HTTP Basic Auth)
+Der einfachste Schutz direkt in VauKash ohne externe Dienste. Füge die Variable `AUTH_PASSWORD` zu deinem `docker-compose.yml` hinzu:
+
+```yaml
+environment:
+  - AUTH_PASSWORD=DeinSicheresPasswort
+  - AUTH_USERNAME=admin # Optional (Standard: admin)
+```
+
+Beim Aufrufen der Webseite im Browser wird automatisch nach Benutzername und Passwort gefragt.
+
+### 2. Authentik / Reverse Proxy Integration (Header Auth)
+Für das beste SSO-Erlebnis mit **Authentik**, Authelia, Traefik, Nginx Proxy Manager oder Caddy kann die Header-Authentifizierung aktiviert werden:
+
+```yaml
+environment:
+  - AUTHENTIK_ENABLED=true
+  - AUTH_HEADER_NAME=X-Authentik-Username # Optional (Standard: X-Authentik-Username)
+  - AUTH_PROXY_SECRET=MeinGeheimesProxySecret # Empfohlen: Schutz vor direktem Umgehen des Proxys
+```
+
+#### Authentik Konfiguration:
+1. Erstelle in Authentik einen **Proxy Provider** für VauKash (Forward Auth / Proxy Outpost).
+2. Authentik leitet angemeldete Benutzer weiter und setzt automatisch den Header `X-Authentik-Username`.
+3. *(Empfohlen)* Setze in Authentik den Header `X-Forwarded-Secret: MeinGeheimesProxySecret`, um direkte Anfragen an den Docker-Port (z. B. 8093) ohne Authentik abzublocken.
+
+---
+
+## 🔧 Fehlerbehebung & FAQ
+
+### Nutzung mit benanntem Docker-Volume (Empfohlen)
+
+Ein benanntes Docker-Volume (z. B. `vaukash_data`) ist die eleganteste Lösung, da Docker die Dateirechte des Volumes automatisch für den Container-Nutzer verwaltet:
+
+```yaml
+services:
+  vaukash:
+    image: vaukash:latest
+    container_name: vaukash
+    restart: unless-stopped
+    ports:
+      - "8093:8080"
+    volumes:
+      - vaukash_data:/app/data
+    environment:
+      - PORT=8080
+      - HOST=0.0.0.0
+      - DB_PATH=/app/data/vaukash.db
+
+volumes:
+  vaukash_data:
+    driver: local
+```
+
+### Alternativ: Bind Mount (`./data:/app/data`) & Rechtemeldung `unable to open database file`
+
+Falls ein lokaler Ordner auf dem Host gemappt werden soll und `sqlite3.OperationalError` auftritt, fehlen Schreibrechte auf dem Host-Ordner:
+
+**Lösung auf dem Host:**
+```bash
+# Ordner anlegen und Schreibrechte vergeben
+mkdir -p data && chmod 777 data
+
+# Danach Container neu starten:
+docker compose up -d
+```
+
+Bei der Ersterstellung werden Datenbank und Verzeichnis nun automatisch angelegt und mit Standardkategorien, Konten und Regeln befüllt.
+
+### Nutzung als App auf Android-Tablet / Smartphone (Chrome)
+
+VauKash ist als **Progressive Web App (PWA)** konfiguriert:
+1. Öffne die URL deines VauKash im **Google Chrome**-Browser auf dem Tablet.
+2. Tippe oben rechts auf das Drei-Punkte-Menü `⋮`.
+3. Wähle **„App installieren“** (oder **„Zum Startbildschirm hinzufügen“**).
+4. VauKash wird nun mit eigenem Icon wie eine native Android-App installiert und startet anschließend ohne störende Browser-Leiste im Vollbild-Modus.
+
+> **Tipp bei reinem HTTP im lokalen Netzwerk:** Falls Chrome im Heimnetzwerk ohne HTTPS den Punkt *„App installieren“* nicht anbietet, wähle einfach *„Zum Startbildschirm hinzufügen“* – auch damit öffnet sich die App über das Manifest im Standalone-Modus. Alternativ kann die IP in Chrome unter `chrome://flags/#unsafely-treat-insecure-origin-as-secure` freigeschaltet werden.
+
+---
+
+## 📁 Projektstruktur
+
+```text
+vaukash/
+├── docker-compose.yml       # Docker Compose Setup mit Volume-Mount
+├── Dockerfile               # Schlankes Alpine Python 3.12 Image
+├── start.sh                 # Automatischer Starter (Docker oder Python)
+├── main.py                  # Haupteinstiegspunkt
+├── data/                    # Persistente SQLite-Datenbank (vaukash.db)
+├── backend/
+│   ├── database.py          # SQLite-Schema, Indizes und Standarddaten
+│   ├── server.py            # Multithreaded REST-API & Webserver
+│   ├── importer.py          # CSV-Parser, Formaterkennung & Dublettenprüfung
+│   ├── rule_engine.py       # Automatische Kategorisierung & Pattern-Matching
+│   ├── stats.py             # Dashboards, Chart-Aggregation & Auswertungen
+│   └── demo_seed.py         # Generator für realistische Beispieldaten
+├── static/
+│   ├── index.html           # Responsives Frontend (Desktop & Mobile)
+│   ├── app.js               # Anwendungslogik, Chart.js & API-Aufrufe
+│   ├── styles.css           # Styling, Badges und Mobile-Anpassungen
+│   ├── manifest.json        # PWA-Konfiguration für Chrome / Android
+│   ├── sw.js                # Service Worker für PWA-Installation
+│   ├── favicon.svg          # Vektor-App-Icon & Browser-Favicon
+│   ├── landing.html         # Moderne Produkt-Website & Feature-Showcase
+│   └── icon-*.png           # App-Icons (192px, 512px, Maskable)
+└── samples/                 # Beispiel-CSVs zum Testen (Sparkasse, ING, etc.)
+    ├── sparkasse_beispiel.csv
+    └── ing_beispiel.csv
+```
+
+---
+
+## 🧪 Testdaten zum Ausprobieren
+
+In der Weboberfläche unter **Einstellungen & Backup** befindet sich der Button **„Testdaten laden“**. Mit einem Klick werden realistische Buchungen der letzten Monate (Supermärkte, Miete, Gehalt, Streaming-Abos, Tankstelle) generiert, sodass alle Diagramme und Auswertungen sofort live ausprobiert werden können.

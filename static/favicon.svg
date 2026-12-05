@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Background Gradient -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="50%" stop-color="#4338ca"/>
+      <stop offset="100%" stop-color="#312e81"/>
+    </linearGradient>
+
+    <!-- Emerald Coin Gradient -->
+    <linearGradient id="coinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="60%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+
+    <!-- Gold Accent Gradient -->
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#eab308"/>
+    </linearGradient>
+
+    <!-- Cash Card Gradient -->
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.05"/>
+    </linearGradient>
+
+    <linearGradient id="textGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e0e7ff"/>
+    </linearGradient>
+
+    <!-- Drop Shadows -->
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#0f172a" flood-opacity="0.45"/>
+    </filter>
+
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#10b981" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <!-- App Rounded Container -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)"/>
+
+  <!-- Subtle Inner Border Highlight -->
+  <rect x="6" y="6" width="500" height="500" rx="106" fill="none" stroke="#ffffff" stroke-width="2" stroke-opacity="0.15"/>
+
+  <!-- Subtle Financial / Cash Card Base Silhouette in Background -->
+  <rect x="68" y="104" width="376" height="236" rx="32" fill="url(#cardGrad)" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.2"/>
+  <!-- Card chip element -->
+  <rect x="100" y="136" width="48" height="38" rx="8" fill="#facc15" fill-opacity="0.85"/>
+  <line x1="116" y1="136" x2="116" y2="174" stroke="#ca8a04" stroke-width="2"/>
+  <line x1="132" y1="136" x2="132" y2="174" stroke="#ca8a04" stroke-width="2"/>
+  <line x1="100" y1="155" x2="148" y2="155" stroke="#ca8a04" stroke-width="2"/>
+
+  <!-- Dynamic Financial Trend Arc (Money Growth Line) -->
+  <path d="M 96 280 C 180 280, 240 210, 416 148" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 1" opacity="0.4"/>
+  <path d="M 96 295 C 190 295, 270 230, 420 180" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" opacity="0.25"/>
+
+  <!-- Glowing Money Coin (Top Right) -->
+  <g filter="url(#glow)">
+    <circle cx="396" cy="116" r="44" fill="url(#goldGrad)"/>
+    <circle cx="396" cy="116" r="36" fill="none" stroke="#ca8a04" stroke-width="3"/>
+    <!-- Currency / Euro / Cash Symbol -->
+    <path d="M 408 104 C 402 98, 388 98, 384 104 C 378 112, 378 120, 384 128 C 388 134, 402 134, 408 128" fill="none" stroke="#713f12" stroke-width="4.5" stroke-linecap="round"/>
+    <line x1="376" y1="113" x2="398" y2="113" stroke="#713f12" stroke-width="4" stroke-linecap="round"/>
+    <line x1="376" y1="121" x2="398" y2="121" stroke="#713f12" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Big Bold Modern Monogram "VK" -->
+  <!-- "V" and "K" drawn with geometric precision and overlapping cash notch -->
+  <g filter="url(#shadow)">
+    <!-- Letter V -->
+    <path d="M 100 212 L 158 212 L 208 348 L 258 212 L 316 212 L 238 400 L 178 400 Z" fill="url(#textGrad)"/>
+
+    <!-- Letter K (Clean, distinctive, interwoven) -->
+    <!-- Vertical stem -->
+    <rect x="272" y="212" width="50" height="188" rx="8" fill="#ffffff"/>
+    
+    <!-- Upper diagonal leg -->
+    <path d="M 314 316 L 388 212 L 448 212 L 358 336 Z" fill="#ffffff"/>
+    
+    <!-- Lower diagonal leg with emerald cash accent -->
+    <path d="M 344 322 L 452 400 L 392 400 L 302 334 Z" fill="url(#coinGrad)"/>
+  </g>
+
+  <!-- Bottom Cash/Coin stack dots indicator -->
+  <circle cx="218" cy="442" r="6" fill="#10b981"/>
+  <circle cx="256" cy="442" r="6" fill="#38bdf8"/>
+  <circle cx="294" cy="442" r="6" fill="#facc15"/>
+</svg>

@@ -1,0 +1,36 @@
+services:
+  vaukash:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: vaukash:latest
+    container_name: vaukash
+    restart: unless-stopped
+    ports:
+      - "8093:8080"
+    volumes:
+      # Benanntes Docker-Volume für die SQLite-Datenbank
+      - vaukash_data:/app/data
+    environment:
+      - PORT=8080
+      - HOST=0.0.0.0
+      - DB_PATH=/app/data/vaukash.db
+      
+      # --- Option A: Passwort-Schutz (Basic Auth) ---
+      # - AUTH_PASSWORD=DeinSicheresPasswort
+      # - AUTH_USERNAME=admin
+
+      # --- Option B: Authentik / Reverse Proxy Header Auth ---
+      # - AUTHENTIK_ENABLED=true
+      # - AUTH_HEADER_NAME=X-Authentik-Username
+      # - AUTH_PROXY_SECRET=DeinGeheimesProxySecret
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/api/health').getcode() == 200"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  vaukash_data:
+    driver: local

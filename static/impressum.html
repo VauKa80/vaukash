@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="de" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Impressum & Datenschutz - VauKash</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  
+  <!-- Lokale Scripts ohne Drittanbieter-CDNs (100% DSGVO-konform) -->
+  <script src="/vendor/tailwindcss.js"></script>
+  <script src="/vendor/lucide.min.js"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              300: '#a5b4fc',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+              900: '#312e81',
+              950: '#1e1b4b',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased selection:bg-brand-500 selection:text-white min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-50 backdrop-blur-md bg-slate-950/80 border-b border-slate-800">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <a href="/landing.html" class="flex items-center gap-3 hover:opacity-90 transition-opacity">
+        <img src="/favicon.svg" alt="VauKash Logo" class="w-8 h-8 rounded-xl shadow-md">
+        <span class="text-lg font-bold tracking-tight text-white">VauKash</span>
+      </a>
+
+      <div class="flex items-center gap-4 text-sm">
+        <a href="/landing.html" class="text-slate-300 hover:text-white transition-colors flex items-center gap-1.5">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          <span>Zurück zur Startseite</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-grow max-w-4xl mx-auto px-4 sm:px-6 py-12 md:py-16 w-full">
+    
+    <div class="space-y-12">
+      
+      <!-- Impressum Section -->
+      <section id="impressum" class="bg-slate-900/50 border border-slate-800 rounded-2xl p-6 sm:p-10 shadow-xl">
+        <div class="flex items-center gap-3 text-brand-400 mb-4">
+          <i data-lucide="scale" class="w-6 h-6"></i>
+          <span class="text-xs font-semibold uppercase tracking-wider">Rechtliche Anbieterkennzeichnung</span>
+        </div>
+        
+        <h1 class="text-3xl font-extrabold text-white tracking-tight mb-8">Impressum</h1>
+
+        <div class="space-y-6 text-sm text-slate-300 leading-relaxed">
+          <div>
+            <h2 class="text-base font-semibold text-white mb-2">Angaben gemäß § 5 Digitale-Dienste-Gesetz (DDG):</h2>
+            <p class="font-medium text-slate-200">
+              Volker Klöbb<br>
+              Im Baumgarten 12<br>
+              88285 Bodnegg<br>
+              Deutschland
+            </p>
+          </div>
+
+          <div>
+            <h2 class="text-base font-semibold text-white mb-2">Kontakt:</h2>
+            <p>
+              E-Mail: <a href="mailto:vaukash@kloebb.de" class="text-brand-400 hover:underline">vaukash@kloebb.de</a>
+            </p>
+          </div>
+
+          <div>
+            <h2 class="text-base font-semibold text-white mb-2">Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV:</h2>
+            <p>
+              Volker Klöbb<br>
+              Im Baumgarten 12<br>
+              88285 Bodnegg
+            </p>
+          </div>
+
+          <div class="pt-4 border-t border-slate-800/80 space-y-4 text-xs text-slate-400">
+            <h3 class="font-semibold text-slate-300 text-sm">Haftungsausschluss (Disclaimer)</h3>
+            
+            <p>
+              <strong>Haftung für Inhalte:</strong> Als Diensteanbieter sind wir gemäß § 7 Abs. 1 DDG für eigene Inhalte auf diesen Seiten nach den allgemeinen Gesetzen verantwortlich. Nach §§ 8 bis 10 DDG sind wir als Diensteanbieter jedoch nicht verpflichtet, übermittelte oder gespeicherte fremde Informationen zu überwachen oder nach Umständen zu forschen, die auf eine rechtswidrige Tätigkeit hinweisen. Verpflichtungen zur Entfernung oder Sperrung der Nutzung von Informationen nach den allgemeinen Gesetzen bleiben hiervon unberührt.
+            </p>
+
+            <p>
+              <strong>Haftung für Links:</strong> Unser Angebot enthält ggf. Links zu externen Websites Dritter, auf deren Inhalte wir keinen Einfluss haben. Deshalb können wir für diese fremden Inhalte auch keine Gewähr übernehmen. Für die Inhalte der verlinkten Seiten ist stets der jeweilige Anbieter oder Betreiber der Seiten verantwortlich.
+            </p>
+
+            <p>
+              <strong>Urheberrecht:</strong> Die durch die Seitenbetreiber erstellten Inhalte und Werke auf diesen Seiten unterliegen dem deutschen Urheberrecht. Die Vervielfältigung, Bearbeitung, Verbreitung und jede Art der Verwertung außerhalb der Grenzen des Urheberrechtes bedürfen der schriftlichen Zustimmung des jeweiligen Autors bzw. Erstellers.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Datenschutz Section -->
+      <section id="datenschutz" class="bg-slate-900/50 border border-slate-800 rounded-2xl p-6 sm:p-10 shadow-xl">
+        <div class="flex items-center gap-3 text-emerald-400 mb-4">
+          <i data-lucide="shield-check" class="w-6 h-6"></i>
+          <span class="text-xs font-semibold uppercase tracking-wider">DSGVO-Erklärung</span>
+        </div>
+
+        <h2 class="text-3xl font-extrabold text-white tracking-tight mb-8">Datenschutzerklärung</h2>
+
+        <div class="space-y-6 text-sm text-slate-300 leading-relaxed">
+          
+          <div>
+            <h3 class="text-base font-semibold text-white mb-2">1. Datenschutz auf einen Blick</h3>
+            <p class="mb-3">
+              Der Schutz Ihrer persönlichen Daten ist uns ein wichtiges Anliegen. Nachfolgend informieren wir Sie darüber, welche Daten beim Besuch dieser Website verarbeitet werden.
+            </p>
+            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2 text-xs">
+              <p class="font-semibold text-emerald-400 flex items-center gap-1.5">
+                <i data-lucide="check" class="w-4 h-4"></i> Keine Tracker &amp; keine Werbe-Cookies
+              </p>
+              <p class="text-slate-400">
+                Diese Informations-Website verwendet weder Tracking-Tools (wie Google Analytics) noch Werbe-Cookies oder Social-Media-Plugins. Alle Schriften, Stile und Skripte werden lokal vom eigenen Server bereitgestellt (keine externen CDNs).
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-base font-semibold text-white mb-2">2. Verantwortliche Stelle</h3>
+            <p>
+              Verantwortlicher für die Datenverarbeitung auf dieser Website im Sinne der Datenschutz-Grundverordnung (DSGVO):
+            </p>
+            <p class="mt-2 font-medium text-slate-200">
+              Volker Klöbb<br>
+              Im Baumgarten 12<br>
+              88285 Bodnegg<br>
+              E-Mail: <a href="mailto:vaukash@kloebb.de" class="text-brand-400 hover:underline">vaukash@kloebb.de</a>
+            </p>
+          </div>
+
+          <div>
+            <h3 class="text-base font-semibold text-white mb-2">3. Bereitstellung der Website und Server-Logdateien</h3>
+            <p>
+              Beim Aufrufen unserer Website erfasst der Webserver automatisch technische Informationen, die Ihr Browser an uns übermittelt (sogenannte Server-Logfiles). Dies sind:
+            </p>
+            <ul class="list-disc list-inside mt-2 space-y-1 text-slate-400 text-xs">
+              <li>Browsertyp und Browserversion</li>
+              <li>Verwendetes Betriebssystem</li>
+              <li>Referrer URL (die zuvor besuchte Seite)</li>
+              <li>Hostname / IP-Adresse des zugreifenden Rechners</li>
+              <li>Uhrzeit der Serveranfrage</li>
+              <li>Übertragene Datenmenge und HTTP-Statuscode</li>
+            </ul>
+            <p class="mt-3 text-xs text-slate-400">
+              Die Verarbeitung erfolgt gemäß <strong>Art. 6 Abs. 1 lit. f DSGVO</strong> auf Basis unseres berechtigten Interesses an der technisch fehlerfreien Bereitstellung, Stabilität und IT-Sicherheit der Website. Diese Daten werden nicht mit anderen Datenquellen zusammengeführt.
+            </p>
+          </div>
+
+          <div>
+            <h3 class="text-base font-semibold text-white mb-2">4. Kontaktaufnahme per E-Mail</h3>
+            <p>
+              Wenn Sie uns per E-Mail kontaktieren, werden Ihre Angaben inklusive der von Ihnen dort angegebenen Kontaktdaten zwecks Bearbeitung der Anfrage und für den Fall von Anschlussfragen bei uns gespeichert. Die Verarbeitung dieser Daten erfolgt auf Grundlage von <strong>Art. 6 Abs. 1 lit. b DSGVO</strong> (zur Erfüllung eines Vertrags oder vorvertraglicher Maßnahmen) bzw. <strong>Art. 6 Abs. 1 lit. f DSGVO</strong> (berechtigtes Interesse an der Bearbeitung Ihres Anliegens).
+            </p>
+          </div>
+
+          <div>
+            <h3 class="text-base font-semibold text-white mb-2">5. Lokale Einbindung von Ressourcen</h3>
+            <p>
+              Zur Vermeidung einer Datenübertragung an Dritte (insbesondere US-Anbieter) werden alle Skripte, Stylesheets und Icons ausschließlich <strong>lokal auf unserem Server</strong> gehostet und ausgeliefert. Es erfolgt keine Verbindung zu externen Content Delivery Networks (CDNs) oder Schriftarten-Servern.
+            </p>
+          </div>
+
+          <div>
+            <h3 class="text-base font-semibold text-white mb-2">6. Ihre Rechte als betroffene Person</h3>
+            <p class="mb-2">Sie haben im Rahmen der geltenden gesetzlichen Bestimmungen jederzeit das Recht auf:</p>
+            <ul class="list-disc list-inside space-y-1 text-slate-400 text-xs">
+              <li><strong>Auskunft (Art. 15 DSGVO):</strong> Kostenlose Auskunft über Ihre gespeicherten personenbezogenen Daten, deren Herkunft und Empfänger und den Zweck der Datenverarbeitung.</li>
+              <li><strong>Berichtigung (Art. 16 DSGVO):</strong> Berichtigung unrichtiger oder Vervollständigung Ihrer bei uns gespeicherten Daten.</li>
+              <li><strong>Löschung (Art. 17 DSGVO):</strong> Löschung Ihrer bei uns gespeicherten Daten, sofern keine gesetzlichen Aufbewahrungsfristen entgegenstehen.</li>
+              <li><strong>Einschränkung der Verarbeitung (Art. 18 DSGVO):</strong> Einschränkung der Verarbeitung Ihrer Daten.</li>
+              <li><strong>Widerspruch (Art. 21 DSGVO):</strong> Widerspruch gegen die künftige Verarbeitung Ihrer Daten.</li>
+              <li><strong>Datenübertragbarkeit (Art. 20 DSGVO):</strong> Aushändigung Ihrer Daten in einem strukturierten, gängigen und maschinenlesbaren Format.</li>
+              <li><strong>Beschwerderecht (Art. 77 DSGVO):</strong> Sie haben zudem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über die Verarbeitung Ihrer personenbezogenen Daten durch uns zu beschweren (zuständige Behörde in Baden-Württemberg: Der Landesbeauftragte für den Datenschutz und die Informationsfreiheit Baden-Württemberg, LfDI BW).</li>
+            </ul>
+          </div>
+
+        </div>
+      </section>
+
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="py-6 bg-slate-950 border-t border-slate-800 text-xs text-slate-500">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div>
+        <span>&copy; 2026 Volker Klöbb • VauKash</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="#impressum" class="hover:text-slate-300 transition-colors">Impressum</a>
+        <span>•</span>
+        <a href="#datenschutz" class="hover:text-slate-300 transition-colors">Datenschutz</a>
+        <span>•</span>
+        <a href="/landing.html" class="hover:text-slate-300 transition-colors">Startseite</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+Buchung;Valuta;Auftraggeber/Empfänger;Buchungstext;Verwendungszweck;Saldo;Währung;Betrag;Währung
+02.11.2024;02.11.2024;Deutsche Bahn Vertrieb;Lastschrift;ICE Fahrkarte Berlin-Frankfurt;1540,20;EUR;-69,90;EUR
+29.10.2024;29.10.2024;ALDI Sued;Kartenzahlung;Einkauf Lebensmittelfiliale;1610,10;EUR;-28,40;EUR
+24.10.2024;24.10.2024;Apotheke am Markt;Kartenzahlung;Rezeptgebuehr und Vitamine;1638,50;EUR;-19,75;EUR
+19.10.2024;19.10.2024;Ristorante Bella Italia;Kartenzahlung;Bewirtung Abendessen;1658,25;EUR;-55,00;EUR
