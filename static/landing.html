@@ -607,21 +607,12 @@
             <span class="text-xs bg-brand-500/10 text-brand-300 border border-brand-500/20 px-2 py-0.5 rounded">Schnellste Methode</span>
           </div>
           
-          <pre class="code-block p-4 rounded-xl text-xs text-slate-300 overflow-x-auto leading-relaxed border border-slate-800"><code>services:
-  vaukash:
-    image: vaukash:latest
-    container_name: vaukash
-    restart: unless-stopped
-    ports:
-      - "8080:8080"
-    volumes:
-      - vaukash_data:/app/data
-
-volumes:
-  vaukash_data:</code></pre>
+          <pre class="code-block p-4 rounded-xl text-xs text-slate-300 overflow-x-auto leading-relaxed border border-slate-800"><code>git clone https://github.com/VauKa80/vaukash.git
+cd vaukash
+docker compose up -d --build</code></pre>
           
           <div class="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-400">
-            <span>Terminal-Befehl: <code class="text-emerald-400 font-mono">docker compose up -d</code></span>
+            <span>Baut automatisch das schlanke Alpine-Image und startet den Container</span>
             <span>Danach erreichbar unter: <code class="text-brand-300 font-mono">http://localhost:8080</code></span>
           </div>
         </div>
@@ -633,10 +624,11 @@ volumes:
             <h3 class="font-bold text-white text-base">Option 2: Direkt mit Python (Ohne Docker)</h3>
           </div>
           <p class="text-xs text-slate-400 mb-3">
-            Dank Python Standard-Bibliotheken läuft VauKash ohne schwere Frameworks:
+            Einfach Abhängigkeiten für FinTS & Verschlüsselung installieren und starten:
           </p>
           <pre class="code-block p-4 rounded-xl text-xs text-slate-300 overflow-x-auto border border-slate-800 font-mono">git clone https://github.com/VauKa80/vaukash.git
 cd vaukash
+pip install -r requirements.txt
 python3 main.py</pre>
         </div>
 

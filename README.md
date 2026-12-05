@@ -67,33 +67,51 @@ Optimiert für den **Desktop** mit umfangreichen Tabellen und Filtern, aber resp
 
 ### Option A: Mit Docker (Empfohlen)
 
+Das Docker-Image wird direkt aus dem Quellcode gebaut (enthält Python 3.12 Alpine, FinTS-Bibliotheken und AES-Verschlüsselung):
+
 ```bash
-# Im Projektverzeichnis ausführen:
+# 1. Repository klonen
+git clone https://github.com/VauKa80/vaukash.git
+cd vaukash
+
+# 2. Image bauen und Container im Hintergrund starten
 docker compose up -d --build
 ```
+
+> **Alternativ manuell mit `docker build`:**
+> ```bash
+> docker build -t vaukash:latest .
+> docker run -d --name vaukash -p 8080:8080 -v vaukash_data:/app/data vaukash:latest
+> ```
 
 Die Anwendung ist anschließend erreichbar unter:
 👉 **[http://localhost:8080](http://localhost:8080)**
 
-Zum Stoppen:
+Logs anzeigen:
+```bash
+docker compose logs -f
+```
+
+Container stoppen:
 ```bash
 docker compose down
 ```
 
 ---
 
-### Option B: Direkt mit Python (ohne Docker / ohne externe Bibliotheken)
+### Option B: Direkt mit Python (ohne Docker)
 
-Das Backend benötigt dank Standard-Bibliotheken **keine** `pip install`-Abhängigkeiten:
+1. **Abhängigkeiten installieren:**
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-```bash
-python3 main.py
-```
-
-Oder einfach das Startskript nutzen:
-```bash
-./start.sh
-```
+2. **Server starten:**
+   ```bash
+   python3 main.py
+   # oder
+   ./start.sh
+   ```
 
 ---
 
