@@ -502,7 +502,10 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                                ta.name as transfer_account_name, ta.color as transfer_account_color,
                                ai.id as amortization_installment_id, ai.installment_number as amortization_installment_number,
                                ap.id as amortization_plan_id, ap.name as amortization_plan_name,
-                               py.name as payee_name, py.order_url_template, py.order_id_regex
+                               py.name as payee_name, py.order_url_template, py.order_id_regex,
+                               so.amount as split_original_amount, so.date as split_original_date,
+                               so.payee as split_original_payee, so.purpose as split_original_purpose,
+                               (SELECT COUNT(*) FROM transactions sub WHERE sub.split_parent_id = so.id) as split_siblings_count
                         FROM transactions t
                         JOIN accounts a ON t.account_id = a.id
                         LEFT JOIN categories c ON t.category_id = c.id
@@ -511,6 +514,7 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                         LEFT JOIN amortization_installments ai ON t.id = ai.transaction_id
                         LEFT JOIN amortization_plans ap ON ai.plan_id = ap.id
                         LEFT JOIN payees py ON t.payee_id = py.id
+                        LEFT JOIN split_originals so ON t.split_parent_id = so.id
                         WHERE t.id = ?
                     """, (tx_id,))
                     row = cur.fetchone()
@@ -712,7 +716,10 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                            ta.name as transfer_account_name, ta.color as transfer_account_color,
                            ai.id as amortization_installment_id, ai.installment_number as amortization_installment_number,
                            ap.id as amortization_plan_id, ap.name as amortization_plan_name,
-                           py.name as payee_name, py.order_url_template, py.order_id_regex
+                           py.name as payee_name, py.order_url_template, py.order_id_regex,
+                           so.amount as split_original_amount, so.date as split_original_date,
+                           so.payee as split_original_payee, so.purpose as split_original_purpose,
+                           (SELECT COUNT(*) FROM transactions sub WHERE sub.split_parent_id = so.id) as split_siblings_count
                     FROM transactions t
                     JOIN accounts a ON t.account_id = a.id
                     LEFT JOIN categories c ON t.category_id = c.id
@@ -721,6 +728,7 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                     LEFT JOIN amortization_installments ai ON t.id = ai.transaction_id
                     LEFT JOIN amortization_plans ap ON ai.plan_id = ap.id
                     LEFT JOIN payees py ON t.payee_id = py.id
+                    LEFT JOIN split_originals so ON t.split_parent_id = so.id
                     WHERE {where_sql}
                     ORDER BY {order_by_sql}
                     LIMIT ? OFFSET ?
@@ -1498,6 +1506,8 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                 if ids:
                     placeholders = ",".join("?" * len(ids))
                     conn.execute(f"DELETE FROM transactions WHERE id IN ({placeholders})", ids)
+                    # Clean up orphaned split_originals whose parts are all deleted
+                    conn.execute("DELETE FROM split_originals WHERE id NOT IN (SELECT DISTINCT split_parent_id FROM transactions WHERE split_parent_id IS NOT NULL)")
                     conn.commit()
                     logger.info("%d Buchungen per Stapellöschung gelöscht", len(ids))
                 return self.send_json({"message": f"{len(ids)} Buchungen gelöscht"})
@@ -1761,10 +1771,30 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                     return self.send_error_json(f"Summe der Teile ({round(total_parts, 2)}) stimmt nicht mit Original ({round(orig['amount'], 2)}) überein.")
 
                 from .database import generate_tx_hash
+
+                split_original_id = orig.get("split_parent_id")
+                if not split_original_id:
+                    orig_h = orig.get('hash') or generate_tx_hash(orig['account_id'], orig['date'], orig['amount'], orig['payee'], orig['purpose'])
+                    cur.execute("""
+                        INSERT INTO split_originals (original_hash, account_id, date, amount, payee, purpose, category_id, notes, payee_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (
+                        orig_h,
+                        orig['account_id'],
+                        orig['date'],
+                        orig['amount'],
+                        orig['payee'],
+                        orig['purpose'],
+                        orig['category_id'],
+                        orig['notes'],
+                        orig.get('payee_id')
+                    ))
+                    split_original_id = cur.lastrowid
+
                 cur.execute("DELETE FROM transactions WHERE id = ?", (tx_id,))
                 
                 for p in parts:
-                    part_purpose = p.get("purpose") or orig['purpose']
+                    part_purpose = p.get("purpose") if p.get("purpose") is not None else orig['purpose']
                     part_payee = orig['payee']
                     part_cat = p.get("category_id") or None
                     # match payee for split part
@@ -1774,8 +1804,8 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                         part_cat = part_matched['default_category_id']
 
                     cur.execute("""
-                        INSERT INTO transactions (account_id, date, amount, payee, purpose, category_id, is_transfer, is_recurring, recurrence_interval, notes, hash, payee_id)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        INSERT INTO transactions (account_id, date, amount, payee, purpose, category_id, is_transfer, is_recurring, recurrence_interval, notes, hash, payee_id, split_parent_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, (
                         orig['account_id'],
                         orig['date'],
@@ -1788,14 +1818,69 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                         orig['recurrence_interval'],
                         orig['notes'],
                         generate_tx_hash(orig['account_id'], orig['date'], float(p.get("amount", 0.0)), part_payee, part_purpose),
-                        part_payee_id
+                        part_payee_id,
+                        split_original_id
                     ))
                     new_id = cur.lastrowid
                     for lid in p.get("labels", []):
                         cur.execute("INSERT OR IGNORE INTO transaction_labels (transaction_id, label_id) VALUES (?, ?)", (new_id, lid))
                 
                 conn.commit()
-                return self.send_json({"message": f"Transaktion in {len(parts)} Teile aufgeteilt"})
+                return self.send_json({"message": f"Transaktion in {len(parts)} Teile aufgeteilt", "split_parent_id": split_original_id})
+
+            # Unsplit Transaction (restore original transaction and delete split parts)
+            if (path.startswith("/api/transactions/") and path.endswith("/unsplit")) or path == "/api/transactions/unsplit":
+                tx_id = None
+                split_parent_id = body.get("split_parent_id")
+                if path.startswith("/api/transactions/") and path.endswith("/unsplit"):
+                    parts_url = path.strip("/").split("/")
+                    if len(parts_url) >= 3 and parts_url[2].isdigit():
+                        tx_id = int(parts_url[2])
+
+                cur = conn.cursor()
+                if not split_parent_id and tx_id:
+                    cur.execute("SELECT split_parent_id FROM transactions WHERE id = ?", (tx_id,))
+                    row = cur.fetchone()
+                    if row and row["split_parent_id"]:
+                        split_parent_id = row["split_parent_id"]
+
+                if not split_parent_id:
+                    return self.send_error_json("Keine Aufteilung für diese Buchung gefunden", 400)
+
+                cur.execute("SELECT * FROM split_originals WHERE id = ?", (split_parent_id,))
+                orig = cur.fetchone()
+                if not orig:
+                    return self.send_error_json("Originalbuchung nicht gefunden", 404)
+                orig = dict(orig)
+
+                # Delete all current split parts for this split_parent_id
+                cur.execute("DELETE FROM transactions WHERE split_parent_id = ?", (split_parent_id,))
+
+                # Restore original transaction
+                cur.execute("""
+                    INSERT INTO transactions (account_id, date, amount, payee, purpose, category_id, notes, hash, payee_id, split_parent_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+                """, (
+                    orig['account_id'],
+                    orig['date'],
+                    orig['amount'],
+                    orig['payee'],
+                    orig['purpose'],
+                    orig['category_id'],
+                    orig['notes'],
+                    orig['original_hash'],
+                    orig['payee_id']
+                ))
+                new_orig_id = cur.lastrowid
+
+                # Delete split_originals entry
+                cur.execute("DELETE FROM split_originals WHERE id = ?", (split_parent_id,))
+                conn.commit()
+
+                return self.send_json({
+                    "message": "Aufteilung erfolgreich rückgängig gemacht",
+                    "restored_transaction_id": new_orig_id
+                })
 
             # Seed Demo Data
             if path == "/api/demo-data":
@@ -2464,8 +2549,21 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
 
             if path.startswith("/api/transactions/"):
                 tx_id = int(path.split("/")[-1])
+                cur = conn.cursor()
+                cur.execute("SELECT split_parent_id FROM transactions WHERE id = ?", (tx_id,))
+                row = cur.fetchone()
+                split_p_id = row["split_parent_id"] if row else None
+
                 conn.execute("UPDATE transactions SET transfer_tx_id = NULL WHERE transfer_tx_id = ?", (tx_id,))
                 conn.execute("DELETE FROM transactions WHERE id = ?", (tx_id,))
+
+                # If all split parts for this split_parent_id are deleted, clean up split_originals too
+                if split_p_id:
+                    cur.execute("SELECT COUNT(*) FROM transactions WHERE split_parent_id = ?", (split_p_id,))
+                    remaining_count = cur.fetchone()[0]
+                    if remaining_count == 0:
+                        conn.execute("DELETE FROM split_originals WHERE id = ?", (split_p_id,))
+
                 conn.commit()
                 logger.info("Buchung ID %d gelöscht", tx_id)
                 return self.send_json({"message": "Buchung gelöscht"})

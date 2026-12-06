@@ -259,6 +259,23 @@ def init_db_connection(conn):
             FOREIGN KEY (tx1_id) REFERENCES transactions(id) ON DELETE CASCADE,
             FOREIGN KEY (tx2_id) REFERENCES transactions(id) ON DELETE CASCADE
         );
+
+        CREATE TABLE IF NOT EXISTS split_originals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            original_hash TEXT UNIQUE NOT NULL,
+            account_id INTEGER NOT NULL,
+            date TEXT NOT NULL,
+            amount REAL NOT NULL,
+            payee TEXT NOT NULL DEFAULT '',
+            purpose TEXT NOT NULL DEFAULT '',
+            category_id INTEGER DEFAULT NULL,
+            notes TEXT DEFAULT '',
+            payee_id INTEGER DEFAULT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+            FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
+            FOREIGN KEY (payee_id) REFERENCES payees(id) ON DELETE SET NULL
+        );
         """)
 
         # Migration check: ensure import_mapping_json exists in accounts
@@ -349,6 +366,9 @@ def init_db_connection(conn):
 
         if "payee_id" not in tx_cols:
             cur.execute("ALTER TABLE transactions ADD COLUMN payee_id INTEGER DEFAULT NULL REFERENCES payees(id) ON DELETE SET NULL")
+
+        if "split_parent_id" not in tx_cols:
+            cur.execute("ALTER TABLE transactions ADD COLUMN split_parent_id INTEGER DEFAULT NULL REFERENCES split_originals(id) ON DELETE SET NULL")
 
         # Migration check: ensure rollover columns exist in budgets
         cur.execute("PRAGMA table_info(budgets)")

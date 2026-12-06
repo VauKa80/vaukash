@@ -306,6 +306,8 @@ def get_user_db_connection(user_id: str, encryption_key: bytes) -> sqlite3.Conne
                     ba[19] = 1
                     raw_db = bytes(ba)
             mem.deserialize(raw_db)
+            # Run migrations / ensure schema is up-to-date on existing user databases
+            init_db_connection(mem)
         else:
             # Initialize empty schema with defaults
             init_db_connection(mem)

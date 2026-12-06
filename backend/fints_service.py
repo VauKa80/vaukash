@@ -740,6 +740,12 @@ def run_sync_thread(task_id: str, account_id: int, pin: str, days: int, conn_fac
             h = generate_tx_hash(account_id, r["date"], r["amount"], r["payee"], r["purpose"])
             existing_hashes.add(h)
 
+        # Include original hashes from split transactions to avoid re-importing the original
+        cur.execute("SELECT original_hash FROM split_originals WHERE account_id = ?", (account_id,))
+        for r in cur.fetchall():
+            if r["original_hash"]:
+                existing_hashes.add(r["original_hash"])
+
         imported = 0
         duplicates = 0
         categorized = 0

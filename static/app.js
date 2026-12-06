@@ -3509,7 +3509,141 @@ function renderTransactionsTable(transactions) {
     return;
   }
 
-  tbody.innerHTML = transactions.map(tx => {
+  // Group split transactions so split parts are nested under their split parent
+  const seenParents = new Set();
+  const htmlRows = [];
+
+  for (const tx of transactions) {
+    if (tx.split_parent_id) {
+      if (!seenParents.has(tx.split_parent_id)) {
+        seenParents.add(tx.split_parent_id);
+        const splitOrigAmount = tx.split_original_amount !== null && tx.split_original_amount !== undefined ? tx.split_original_amount : tx.amount;
+        const splitOrigDate = tx.split_original_date || tx.date;
+        const splitOrigPayee = tx.split_original_payee || tx.payee || tx.payee_name || '—';
+        const splitOrigPurpose = tx.split_original_purpose || tx.purpose || 'Aufgeteilte Buchung';
+        const isOrigIncome = splitOrigAmount > 0;
+        const origAmtClass = isOrigIncome ? 'text-slate-500' : 'text-slate-600';
+
+        // Render parent summary / accordion header row
+        htmlRows.push(`
+          <tr class="bg-slate-50/80 border-t border-b border-dashed border-slate-300 text-slate-500 hover:bg-slate-100/80 transition-colors">
+            <td class="py-2 px-4"></td>
+            <td class="py-2 px-4 font-medium whitespace-nowrap text-xs text-slate-500">
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="toggleSplitSubrows(${tx.split_parent_id}, this)" title="Teilbuchungen ein-/ausklappen" class="p-0.5 text-slate-400 hover:text-slate-700 rounded transition-colors" data-expanded="true">
+                  <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                </button>
+                <span>${formatDate(splitOrigDate)}</span>
+              </div>
+            </td>
+            <td class="py-2 px-4 whitespace-nowrap text-xs">
+              <span class="badge bg-slate-200/60 text-slate-600">${escapeHtml(tx.account_name)}</span>
+            </td>
+            <td class="py-2 px-4">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-semibold text-slate-700 text-xs">${escapeHtml(splitOrigPayee)}</span>
+                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  <i data-lucide="scissors" class="w-3 h-3 text-indigo-500"></i>
+                  <span>Aufgeteilt (${tx.split_siblings_count || 'Teile'})</span>
+                </span>
+              </div>
+              <div class="text-[11px] text-slate-400 italic truncate max-w-xs md:max-w-md">${escapeHtml(splitOrigPurpose)}</div>
+            </td>
+            <td class="py-2 px-4 text-xs italic text-slate-400 whitespace-nowrap">
+              <span class="text-[11px] text-slate-400">—</span>
+            </td>
+            <td class="py-2 px-4 text-xs text-slate-400"></td>
+            <td class="py-2 px-4 text-right font-medium whitespace-nowrap text-xs line-through ${origAmtClass}">
+              ${formatCurrency(splitOrigAmount)}
+            </td>
+            <td class="py-2 px-4 text-center whitespace-nowrap">
+              <button onclick="unsplitTransaction(${tx.split_parent_id})" title="Aufteilung rückgängig machen (Original wiederherstellen)" class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors">
+                <i data-lucide="undo-2" class="w-3 h-3 text-amber-600"></i>
+                <span>Zusammenführen</span>
+              </button>
+            </td>
+          </tr>
+        `);
+      }
+
+      // Render child split transaction row indented
+      const isIncome = tx.amount > 0;
+      const isTrans = tx.is_transfer;
+      const amtClass = isTrans ? 'amount-transfer' : (isIncome ? 'amount-positive' : 'amount-negative');
+
+      let catBadge = '';
+      if (tx.is_transfer) {
+        catBadge = `<span class="badge bg-slate-100 text-slate-700 border border-slate-200 text-[11px] inline-flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity" onclick="openTxQuickCategory(${tx.id}, this, event)" title="Kategorie ändern">
+          <i data-lucide="arrow-left-right" class="w-3 h-3 text-slate-400"></i>
+          <span>Umbuchung</span>
+          ${tx.transfer_account_name ? `<span class="text-indigo-600 font-semibold ml-0.5">➔ ${escapeHtml(tx.transfer_account_name)}</span>` : ''}
+        </span>`;
+      } else if (tx.category_name) {
+        catBadge = `<span class="badge text-[11px] cursor-pointer hover:opacity-80 transition-opacity" onclick="openTxQuickCategory(${tx.id}, this, event)" title="Kategorie ändern" style="background-color: ${tx.category_color}20; color: ${tx.category_color}">
+             <span class="w-1.5 h-1.5 rounded-full mr-1.5" style="background-color: ${tx.category_color}"></span>
+             ${tx.parent_name ? `<span class="text-slate-400 font-normal mr-1">${escapeHtml(tx.parent_name)} ></span>` : ''}
+             ${escapeHtml(tx.category_name)}
+           </span>`;
+      } else {
+        catBadge = `<span class="badge bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 text-[11px] cursor-pointer transition-colors" onclick="openTxQuickCategory(${tx.id}, this, event)" title="Kategorie zuweisen">Ohne Kategorie</span>`;
+      }
+
+      const labelBadges = (tx.labels || []).map(l => `
+        <span class="badge cursor-pointer hover:opacity-80 transition-opacity" onclick="openTxQuickLabels(${tx.id}, this, event)" title="Labels bearbeiten" style="background-color: ${l.color}20; color: ${l.color}">
+          ${escapeHtml(l.name)}
+        </span>
+      `).join(' ');
+
+      const labelContainer = (tx.labels && tx.labels.length > 0)
+        ? `<div class="flex flex-wrap gap-1 items-center">
+             ${labelBadges}
+             <button type="button" onclick="openTxQuickLabels(${tx.id}, this, event)" title="Label hinzufügen" class="text-slate-400 hover:text-brand-600 p-0.5 rounded hover:bg-slate-100 transition-colors">
+               <i data-lucide="plus" class="w-3 h-3"></i>
+             </button>
+           </div>`
+        : `<button type="button" onclick="openTxQuickLabels(${tx.id}, this, event)" class="badge bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-slate-600 border border-dashed border-slate-200 text-xs inline-flex items-center gap-1 cursor-pointer transition-colors" title="Label hinzufügen">
+             <i data-lucide="plus" class="w-3 h-3"></i>
+             <span>Label</span>
+           </button>`;
+
+      htmlRows.push(`
+        <tr data-split-parent="${tx.split_parent_id}" class="bg-indigo-50/20 hover:bg-indigo-50/40 transition-colors border-l-4 border-indigo-400">
+          <td class="py-2 px-4 pl-6"><input type="checkbox" class="tx-checkbox" value="${tx.id}" ${state.selectedTxIds && state.selectedTxIds.has(tx.id) ? 'checked' : ''} onchange="onTxCheckboxChange(this)"></td>
+          <td class="py-2 px-4 font-medium text-slate-400 whitespace-nowrap text-xs">
+            <span class="inline-flex items-center gap-1 text-slate-400">
+              <i data-lucide="corner-down-right" class="w-3.5 h-3.5 text-indigo-400 ml-1"></i>
+              <span class="text-slate-400 italic">Teilbuchung</span>
+            </span>
+          </td>
+          <td class="py-2 px-4 whitespace-nowrap">
+            <span class="badge bg-slate-100 text-slate-500 text-[11px]">${escapeHtml(tx.account_name)}</span>
+          </td>
+          <td class="py-2 px-4">
+            ${(tx.purpose && tx.purpose.trim() && tx.purpose !== tx.split_original_purpose) ? `<div class="text-xs text-slate-500 font-normal truncate max-w-xs md:max-w-md">${escapeHtml(tx.purpose)}</div>` : ''}
+            ${tx.notes ? `
+              <div class="mt-1">
+                <span onclick="openTxQuickNote(${tx.id}, this, event)" title="Notiz bearbeiten" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer transition-colors max-w-xs md:max-w-md truncate">
+                  <i data-lucide="sticky-note" class="w-3 h-3 text-slate-500 flex-shrink-0"></i>
+                  <span class="truncate">${escapeHtml(tx.notes)}</span>
+                </span>
+              </div>
+            ` : ''}
+          </td>
+          <td class="py-2 px-4 whitespace-nowrap">${catBadge}</td>
+          <td class="py-2 px-4">${labelContainer}</td>
+          <td class="py-2 px-4 text-right font-bold whitespace-nowrap ${amtClass}">${formatCurrency(tx.amount)}</td>
+          <td class="py-2 px-4 text-center whitespace-nowrap">
+            <button onclick="openTxQuickNote(${tx.id}, this, event)" title="${tx.notes ? 'Notiz: ' + escapeHtml(tx.notes) : 'Notiz hinzufügen'}" class="p-1 ${tx.notes ? 'text-slate-600 hover:text-slate-800' : 'text-slate-400 hover:text-slate-600'} transition-colors"><i data-lucide="sticky-note" class="w-4 h-4"></i></button>
+            <button onclick="splitTransaction(${tx.id})" title="Teilbuchung weiter aufteilen" class="p-1 text-slate-400 hover:text-indigo-600 transition-colors"><i data-lucide="scissors" class="w-4 h-4"></i></button>
+            <button onclick="editTransaction(${tx.id})" title="Bearbeiten" class="p-1 text-slate-400 hover:text-brand-600 transition-colors"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+            <button onclick="deleteTransaction(${tx.id})" title="Löschen" class="p-1 text-slate-400 hover:text-rose-600 transition-colors"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          </td>
+        </tr>
+      `);
+      continue;
+    }
+
+    // Normal non-split transaction row
     const isIncome = tx.amount > 0;
     const isTrans = tx.is_transfer;
     const amtClass = isTrans ? 'amount-transfer' : (isIncome ? 'amount-positive' : 'amount-negative');
@@ -3560,7 +3694,7 @@ function renderTransactionsTable(transactions) {
       ? `<span title="Regelmäßige Buchung (${tx.recurrence_interval})" class="ml-1 inline-flex items-center text-indigo-500"><i data-lucide="repeat" class="w-3.5 h-3.5"></i></span>` 
       : '';
 
-    return `
+    htmlRows.push(`
       <tr class="hover:bg-slate-50 transition-colors">
         <td class="py-2.5 px-4"><input type="checkbox" class="tx-checkbox" value="${tx.id}" ${state.selectedTxIds && state.selectedTxIds.has(tx.id) ? 'checked' : ''} onchange="onTxCheckboxChange(this)"></td>
         <td class="py-2.5 px-4 font-medium text-slate-600 whitespace-nowrap">
@@ -3603,8 +3737,10 @@ function renderTransactionsTable(transactions) {
           <button onclick="deleteTransaction(${tx.id})" title="Löschen" class="p-1 text-slate-400 hover:text-rose-600 transition-colors"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
         </td>
       </tr>
-    `;
-  }).join('');
+    `);
+  }
+
+  tbody.innerHTML = htmlRows.join('');
 }
 
 function renderMobileTransactionsList(transactions) {
@@ -3614,12 +3750,104 @@ function renderMobileTransactionsList(transactions) {
     return;
   }
 
-  container.innerHTML = transactions.map(tx => {
+  const seenParents = new Set();
+  const htmlItems = [];
+
+  for (const tx of transactions) {
+    if (tx.split_parent_id) {
+      if (!seenParents.has(tx.split_parent_id)) {
+        seenParents.add(tx.split_parent_id);
+        const splitOrigAmount = tx.split_original_amount !== null && tx.split_original_amount !== undefined ? tx.split_original_amount : tx.amount;
+        const splitOrigDate = tx.split_original_date || tx.date;
+        const splitOrigPayee = tx.split_original_payee || tx.payee || tx.payee_name || '—';
+        const splitOrigPurpose = tx.split_original_purpose || tx.purpose || 'Aufgeteilte Buchung';
+        const isOrigIncome = splitOrigAmount > 0;
+        const origAmtClass = isOrigIncome ? 'text-slate-500' : 'text-slate-600';
+
+        htmlItems.push(`
+          <div class="bg-slate-50 border border-slate-200 border-dashed rounded-xl p-3 card-shadow">
+            <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="toggleSplitSubrows(${tx.split_parent_id}, this)" class="p-0.5 text-slate-400 hover:text-slate-700" data-expanded="true">
+                  <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                </button>
+                <span>${formatDate(splitOrigDate)}</span>
+                <span class="badge bg-slate-200/60 text-slate-600 text-[10px]">${escapeHtml(tx.account_name)}</span>
+              </div>
+              <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                <i data-lucide="scissors" class="w-3 h-3 text-indigo-500"></i>
+                <span>Aufgeteilt (${tx.split_siblings_count || 'Teile'})</span>
+              </span>
+            </div>
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-semibold text-slate-700 text-xs">${escapeHtml(splitOrigPayee)}</div>
+                <div class="text-[11px] text-slate-400 italic truncate max-w-[200px]">${escapeHtml(splitOrigPurpose)}</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="text-sm font-medium line-through ${origAmtClass}">${formatCurrency(splitOrigAmount)}</div>
+                <button onclick="unsplitTransaction(${tx.split_parent_id})" title="Aufteilung rückgängig machen" class="p-1.5 text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg">
+                  <i data-lucide="undo-2" class="w-4 h-4 text-amber-600"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `);
+      }
+
+      // Child mobile card
+      const isIncome = tx.amount > 0;
+      const isTrans = tx.is_transfer;
+      const amtClass = isTrans ? 'amount-transfer' : (isIncome ? 'amount-positive' : 'amount-negative');
+
+      htmlItems.push(`
+        <div data-split-parent="${tx.split_parent_id}" class="bg-indigo-50/30 p-3 rounded-xl border border-indigo-200 card-shadow transition-all flex items-center justify-between ml-3 border-l-4 border-l-indigo-400">
+          <div class="flex items-start gap-2 min-w-0 pr-2">
+            <input type="checkbox" class="tx-checkbox mt-1" value="${tx.id}" ${state.selectedTxIds && state.selectedTxIds.has(tx.id) ? 'checked' : ''} onchange="onTxCheckboxChange(this)">
+            <div class="truncate cursor-pointer" onclick="editTransaction(${tx.id})">
+              <div class="flex items-center gap-1 mb-0.5 flex-wrap">
+                <i data-lucide="corner-down-right" class="w-3 h-3 text-indigo-400"></i>
+                ${tx.category_name ? `
+                  <span class="badge text-[10px]" style="background-color: ${tx.category_color}20; color: ${tx.category_color}">
+                    ${tx.parent_name ? `${escapeHtml(tx.parent_name)} > ` : ''}${escapeHtml(tx.category_name)}
+                  </span>
+                ` : `<span class="badge bg-slate-100 text-slate-400 text-[10px]">Ohne Kategorie</span>`}
+              </div>
+              ${(tx.purpose && tx.purpose.trim() && tx.purpose !== tx.split_original_purpose) ? `
+                <div class="text-slate-500 font-normal text-xs truncate max-w-[200px]">
+                  ${escapeHtml(tx.purpose)}
+                </div>
+              ` : ''}
+              ${tx.notes ? `
+                <div class="text-[10px] text-slate-500 italic truncate mt-0.5">${escapeHtml(tx.notes)}</div>
+              ` : ''}
+              ${tx.labels.length > 0 ? `
+                <div class="flex flex-wrap gap-1 mt-1">
+                  ${tx.labels.map(l => `<span class="badge text-[10px]" style="background-color:${l.color}20; color:${l.color}">${escapeHtml(l.name)}</span>`).join('')}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+          <div class="text-right flex-shrink-0 flex items-center gap-1.5">
+            <div class="text-sm font-extrabold ${amtClass}">${formatCurrency(tx.amount)}</div>
+            <button onclick="splitTransaction(${tx.id})" title="Teil weiter aufteilen" class="p-1.5 text-slate-400 hover:text-indigo-600 bg-white rounded-lg">
+              <i data-lucide="scissors" class="w-3.5 h-3.5"></i>
+            </button>
+            <button onclick="deleteTransaction(${tx.id})" title="Löschen" class="p-1.5 text-slate-400 hover:text-rose-600 bg-white rounded-lg">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `);
+      continue;
+    }
+
+    // Normal non-split card
     const isIncome = tx.amount > 0;
     const isTrans = tx.is_transfer;
     const amtClass = isTrans ? 'amount-transfer' : (isIncome ? 'amount-positive' : 'amount-negative');
 
-    return `
+    htmlItems.push(`
       <div class="bg-white p-3.5 rounded-xl border border-slate-200 card-shadow transition-all flex items-center justify-between">
         <div class="flex items-start gap-2.5 min-w-0 pr-2">
           <input type="checkbox" class="tx-checkbox mt-1" value="${tx.id}" ${state.selectedTxIds && state.selectedTxIds.has(tx.id) ? 'checked' : ''} onchange="onTxCheckboxChange(this)">
@@ -3681,8 +3909,10 @@ function renderMobileTransactionsList(transactions) {
           </button>
         </div>
       </div>
-    `;
-  }).join('');
+    `);
+  }
+
+  container.innerHTML = htmlItems.join('');
 }
 
 function renderPagination(page, pages, total) {
@@ -5452,6 +5682,55 @@ async function deleteTransaction(id) {
   await loadMetadata();
   if (state.currentView === 'transactions') loadTransactions(state.filters.page);
   if (state.currentView === 'dashboard') loadDashboard();
+}
+
+async function unsplitTransaction(splitParentIdOrTxId) {
+  if (!confirm('Möchtest du diese Aufteilung wirklich rückgängig machen? Alle Teilbuchungen werden gelöscht und die Originalbuchung wiederhergestellt.')) {
+    return;
+  }
+  try {
+    const res = await fetch('/api/transactions/unsplit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ split_parent_id: splitParentIdOrTxId })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || 'Fehler beim Wiederherstellen der Originalbuchung');
+      return;
+    }
+    await loadMetadata();
+    if (state.currentView === 'transactions') loadTransactions(state.filters.page);
+    if (state.currentView === 'dashboard') loadDashboard();
+  } catch (err) {
+    alert('Fehler: ' + err.message);
+  }
+}
+
+function toggleSplitSubrows(parentId, btnEl) {
+  const rows = document.querySelectorAll(`[data-split-parent="${parentId}"]`);
+  let isCurrentlyHidden = false;
+  rows.forEach(r => {
+    if (r.classList.contains('hidden')) {
+      r.classList.remove('hidden');
+      isCurrentlyHidden = true;
+    } else {
+      r.classList.add('hidden');
+    }
+  });
+  if (btnEl) {
+    const icon = btnEl.querySelector('i');
+    if (icon) {
+      if (isCurrentlyHidden) {
+        btnEl.setAttribute('data-expanded', 'true');
+        icon.setAttribute('data-lucide', 'chevron-down');
+      } else {
+        btnEl.setAttribute('data-expanded', 'false');
+        icon.setAttribute('data-lucide', 'chevron-right');
+      }
+      refreshIcons();
+    }
+  }
 }
 
 // ============================================================================

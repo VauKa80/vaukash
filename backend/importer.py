@@ -232,6 +232,12 @@ def execute_import(conn, account_id, csv_text, mapping):
         computed_h = generate_tx_hash(account_id, r['date'], r['amount'], r['payee'], r['purpose'])
         existing_hashes.add(computed_h)
 
+    # Also include original hashes from split transactions to avoid re-importing the original
+    cur.execute("SELECT original_hash FROM split_originals WHERE account_id = ?", (account_id,))
+    for r in cur.fetchall():
+        if r['original_hash']:
+            existing_hashes.add(r['original_hash'])
+
     reader = csv.DictReader(csv_text.strip().splitlines(), delimiter=delimiter)
     
     imported = 0
