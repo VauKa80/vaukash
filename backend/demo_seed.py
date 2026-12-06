@@ -29,6 +29,13 @@ def seed_realistic_demo_data(conn):
     lbl_freizeit = labels.get('Freizeit')
     lbl_person_a = labels.get('Person A')
 
+    # Get categories dynamically
+    cur.execute("SELECT id, name FROM categories")
+    cat_map = {r[1]: r[0] for r in cur.fetchall()}
+    cat_gehalt = cat_map.get('Gehalt & Einnahmen') or cat_map.get('Gehalt') or cat_map.get('Sonstige Einnahmen')
+    cat_wohnen = cat_map.get('Wohnen & Miete') or cat_map.get('Wohnen')
+    cat_sonstiges = cat_map.get('Sonstiges')
+
     today = datetime.today()
 
     demo_templates = [
@@ -61,7 +68,7 @@ def seed_realistic_demo_data(conn):
             cur.execute("""
                 INSERT OR IGNORE INTO transactions (account_id, date, amount, payee, purpose, category_id, is_transfer, hash)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """, (giro_id, salary_date, s_amount, "TechCorp Solutions GmbH", "Gehalt / Lohnabrechnung", 8, 0,
+            """, (giro_id, salary_date, s_amount, "TechCorp Solutions GmbH", "Gehalt / Lohnabrechnung", cat_gehalt, 0,
                   generate_tx_hash(giro_id, salary_date, s_amount, "TechCorp Solutions GmbH", "Gehalt")))
             count += 1
 
@@ -70,7 +77,7 @@ def seed_realistic_demo_data(conn):
             cur.execute("""
                 INSERT OR IGNORE INTO transactions (account_id, date, amount, payee, purpose, category_id, is_transfer, hash)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """, (giro_id, rent_date, -890.0, "Hausverwaltung Müller", "Miete Wohnung 3. OG", 2, 0,
+            """, (giro_id, rent_date, -890.0, "Hausverwaltung Müller", "Miete Wohnung 3. OG", cat_wohnen, 0,
                   generate_tx_hash(giro_id, rent_date, -890.0, "Hausverwaltung Müller", "Miete")))
             tx_id = cur.lastrowid
             if tx_id and lbl_gemeinsam:
@@ -84,7 +91,7 @@ def seed_realistic_demo_data(conn):
             cur.execute("""
                 INSERT OR IGNORE INTO transactions (account_id, date, amount, payee, purpose, category_id, is_transfer, hash)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """, (giro_id, strom_date, -125.0, "Stadtwerke Energie", "Abschlag Strom & Gas", 2, 0,
+            """, (giro_id, strom_date, -125.0, "Stadtwerke Energie", "Abschlag Strom & Gas", cat_wohnen, 0,
                   generate_tx_hash(giro_id, strom_date, -125.0, "Stadtwerke Energie", "Strom")))
             tx_id = cur.lastrowid
             if tx_id and lbl_gemeinsam:
@@ -100,13 +107,17 @@ def seed_realistic_demo_data(conn):
                 tx_date = (base_date.replace(day=1) + timedelta(days=day_rand)).strftime('%Y-%m-%d')
 
                 # Auto rules
-                cat_id, is_trans, auto_lbls = apply_rules_to_tx(conn, amt, tx_date, payee, purpose)
+                rule_res = apply_rules_to_tx(conn, amt, tx_date, payee, purpose)
+                cat_id = rule_res[0] if rule_res else None
+                is_trans = rule_res[1] if rule_res else 0
+                auto_lbls = rule_res[2] if rule_res and len(rule_res) > 2 else []
                 tx_hash = generate_tx_hash(acc_id, tx_date, amt, payee, purpose + f" {random.randint(100,999)}")
 
+                final_cat_id = cat_id if (cat_id and cat_id in cat_map.values()) else cat_sonstiges
                 cur.execute("""
                     INSERT OR IGNORE INTO transactions (account_id, date, amount, payee, purpose, category_id, is_transfer, hash)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, (acc_id, tx_date, amt, payee, purpose, cat_id or 11, is_trans, tx_hash))
+                """, (acc_id, tx_date, amt, payee, purpose, final_cat_id, is_trans, tx_hash))
                 new_id = cur.lastrowid
                 if new_id:
                     all_labels = set(filter(None, fix_lbls + auto_lbls))

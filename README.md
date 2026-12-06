@@ -124,10 +124,32 @@ docker compose down
 
 VauKash bringt ein integriertes Multi-User-System mit modernem Sicherheitskonzept mit:
 
+* **Standard-Admin-Zugang (Erstinstallation):** Beim ersten Start wird automatisch ein initialer Administrator angelegt:
+  * **Benutzername:** `admin`
+  * **Passwort:** `admin123`
+  * ⚠️ *Wichtig:* Bitte ändere das Passwort nach dem ersten Login umgehend in den Einstellungen oder im Admin-Panel!
 * **Sicheres Passwort-Login:** Passwörter werden mittels PBKDF2-HMAC mit Salt und hoher Iterationsanzahl gehasht.
 * **Zero-Knowledge-Verschlüsselung der Benutzerdaten:** Die Datenbank jedes Benutzers wird serverseitig mit einem vom Benutzerpasswort abgeleiteten Schlüssel per **AES-GCM-256** verschlüsselt gespeichert (`.db.enc`).
 * **Sitzungsverwaltung:** Sichere Cookie-basierte Sessions mit automatischem Ablauf.
-* **Admin-Panel:** Der erste registrierte Benutzer wird automatisch Administrator und kann über `/admin.html` Registrierungen verwalten, Benutzer aktivieren/deaktivieren oder Passwörter zurücksetzen.
+* **Admin-Panel:** Administratoren können über `/admin.html` (oder das Schild-Icon in der Navigation) neue Benutzerkonten anlegen, Rollen verwalten, Benutzer aktivieren/deaktivieren oder Passwörter zurücksetzen.
+
+---
+
+## ⚙️ Konfiguration & Umgebungsvariablen
+
+VauKash lässt sich über Umgebungsvariablen (z. B. in `docker-compose.yml` oder beim Direktstart) konfigurieren:
+
+| Variable | Standardwert | Beschreibung |
+| :--- | :--- | :--- |
+| `PORT` | `8080` | Port, auf dem der Webserver lauscht. |
+| `HOST` | `0.0.0.0` | Host-/Bind-Adresse des Servers (`0.0.0.0` für alle Schnittstellen). |
+| `DATA_DIR` | `./data` | Verzeichnis für persistente Daten (Benutzerdatenbanken `.db.enc`, `auth.db`, Schlüsseldatei). |
+| `LOG_LEVEL` | `INFO` | Detaillierungsgrad der Logs (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
+| `LOG_FILE` | `./server.log` | Pfad zur Logdatei. |
+| `MAX_LOG_ENTRIES` | `2000` | Maximale Anzahl an Einträgen im speicherinternen Log-Ringpuffer (für das Web-UI). |
+| `FINTS_SECRET_KEY` | *(automatisch)* | Fester 32-Byte Base64 Fernet-Schlüssel zur Verschlüsselung von Bank-PINs. Bleibt er leer, generiert VauKash automatisch `.fints_secret.key` im Datenverzeichnis. |
+| `FINTS_PRODUCT_ID` | `412748A1836CDD07181CE1910` | Offizielle FinTS/HBCI-Registrierungs-ID gegenüber dem Bankenserver. |
+| `FINTS_PRODUCT_VERSION` | `1.0` | Versionsnummer der Software, die beim FinTS-Handshake übermittelt wird. |
 
 ---
 
@@ -150,7 +172,7 @@ services:
     environment:
       - PORT=8080
       - HOST=0.0.0.0
-      - DB_PATH=/app/data/vaukash.db
+      - DATA_DIR=/app/data
 
 volumes:
   vaukash_data:
