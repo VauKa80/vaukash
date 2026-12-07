@@ -5,15 +5,16 @@ Forecast calculations for recurring transactions & Budget evaluations.
 from datetime import datetime, timedelta
 from .rule_engine import get_recurring_streams_with_anchors, is_recurrence_due_in_month
 
-def get_forecast_stats(conn):
+def get_forecast_stats(conn, account_id=None):
     """
     Calculates expected income and expenses for current month and next month
     based on recurring rules and recurring transactions.
     Deduplicates recurring streams so that multiple historical transactions
     of the same stream do not cause duplicate projection entries.
+    If account_id is provided, filters streams and amortization installments to that account.
     """
     cur = conn.cursor()
-    recurring_streams = get_recurring_streams_with_anchors(conn)
+    recurring_streams = get_recurring_streams_with_anchors(conn, account_id=account_id)
 
     now = datetime.today()
     cur_year, cur_month = now.year, now.month
@@ -48,20 +49,28 @@ def get_forecast_stats(conn):
     cur_ym_str = f"{cur_year:04d}-{cur_month:02d}"
     next_ym_str = f"{next_year:04d}-{next_month:02d}"
 
-    cur.execute("""
-        SELECT COALESCE(SUM(ABS(amount)), 0.0), COUNT(*)
-        FROM amortization_installments
-        WHERE strftime('%Y-%m', due_date) = ?
-    """, (cur_ym_str,))
+    amort_sql = """
+        SELECT COALESCE(SUM(ABS(i.amount)), 0.0), COUNT(i.id)
+        FROM amortization_installments i
+        JOIN amortization_plans p ON i.plan_id = p.id
+        LEFT JOIN accounts a ON p.account_id = a.id
+        WHERE strftime('%Y-%m', i.due_date) = ?
+    """
+    if account_id:
+        amort_sql_cur = amort_sql + " AND p.account_id = ?"
+        params_cur = (cur_ym_str, account_id)
+        params_next = (next_ym_str, account_id)
+    else:
+        amort_sql_cur = amort_sql + " AND (a.include_in_net_worth = 1 OR p.account_id IS NULL)"
+        params_cur = (cur_ym_str,)
+        params_next = (next_ym_str,)
+
+    cur.execute(amort_sql_cur, params_cur)
     row_cur = cur.fetchone()
     cur_amort_exp = float(row_cur[0] or 0.0)
     cur_amort_count = int(row_cur[1] or 0)
 
-    cur.execute("""
-        SELECT COALESCE(SUM(ABS(amount)), 0.0), COUNT(*)
-        FROM amortization_installments
-        WHERE strftime('%Y-%m', due_date) = ?
-    """, (next_ym_str,))
+    cur.execute(amort_sql_cur, params_next)
     row_next = cur.fetchone()
     next_amort_exp = float(row_next[0] or 0.0)
     next_amort_count = int(row_next[1] or 0)

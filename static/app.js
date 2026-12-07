@@ -22,10 +22,12 @@ const state = {
   unterhaltDate: (function() {
     const d = new Date();
     d.setDate(1);
-    d.setMonth(d.getMonth() - 1);
     return d;
   })(),
   unterhaltLabelIds: null,
+  reportCategoryIds: [],
+  reportPresets: [],
+  activeReportPresetName: '',
   activeRuleTab: 'category',
   ruleSort: { field: '', dir: '' },
   ruleCategoryIds: [],
@@ -390,7 +392,7 @@ function switchView(viewName) {
       dashboard: 'Übersicht',
       transactions: 'Umsätze',
       budgets: 'Budgets',
-      unterhalt: 'Unterhalt',
+      unterhalt: 'Berichte',
       amortization: 'Tilgungspläne',
       import: 'CSV Import',
       stats: 'Auswertung & Statistiken',
@@ -1408,6 +1410,10 @@ function initFilterDropdownListeners() {
     if (savedSearchesWrapper && !savedSearchesWrapper.contains(e.target)) {
       document.getElementById('popover-saved-searches')?.classList.add('hidden');
     }
+    const reportCatPopover = document.getElementById('popover-report-categories');
+    if (reportCatPopover && !reportCatPopover.contains(e.target) && !e.target.closest('button[onclick*="toggleReportCategoryDropdown"]')) {
+      reportCatPopover.classList.add('hidden');
+    }
     document.querySelectorAll('.category-picker-single-wrapper').forEach(wrapper => {
       if (!wrapper.contains(e.target)) {
         wrapper.querySelector('[id^="cat-picker-popover-"]')?.classList.add('hidden');
@@ -1828,7 +1834,7 @@ async function loadDashboard() {
     const [stats, recentTx, fcRes] = await Promise.all([
       fetch(`/api/stats/dashboard?${params}`).then(r => r.json()),
       fetch(`/api/transactions?limit=6&${params}`).then(r => r.json()),
-      fetch('/api/stats/forecast').then(r => r.json()).catch(() => null)
+      fetch(`/api/stats/forecast?${params}`).then(r => r.json()).catch(() => null)
     ]);
 
     document.getElementById('kpi-balance').textContent = formatCurrency(stats.total_balance);
@@ -4919,10 +4925,11 @@ function openBudgetSuggestionForCurrentInput() {
 }
 
 // ============================================================================
-// UNTERHALT (MAINTENANCE) VIEW
+// BERICHTE & AUSWERTUNGEN (REPORTS) VIEW
 // ============================================================================
 const UNTERHALT_STORAGE_KEY = 'vaukash_unterhalt_labels';
 const LEGACY_UNTERHALT_STORAGE_KEY = 'finanzmanager_unterhalt_labels';
+const REPORT_PRESETS_STORAGE_KEY = 'vaukash_report_presets';
 
 function getSavedUnterhaltLabelIds() {
   try {
@@ -4945,11 +4952,128 @@ function saveUnterhaltLabelIds(ids) {
   }
 }
 
+function getSavedReportPresets() {
+  try {
+    const raw = localStorage.getItem(REPORT_PRESETS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {
+    console.warn('Fehler beim Laden der Report-Presets:', e);
+  }
+  return [];
+}
+
+function saveReportPresetsToStorage(presets) {
+  try {
+    localStorage.setItem(REPORT_PRESETS_STORAGE_KEY, JSON.stringify(presets));
+  } catch (e) {
+    console.warn('Fehler beim Speichern der Report-Presets:', e);
+  }
+}
+
+function renderReportPresetSelect() {
+  const select = document.getElementById('report-preset-select');
+  const deleteBtn = document.getElementById('btn-report-delete-preset');
+  if (!select) return;
+
+  const presets = state.reportPresets || [];
+  let html = '<option value="">-- Preset wählen --</option>';
+  presets.forEach(p => {
+    const isSelected = state.activeReportPresetName === p.name ? 'selected' : '';
+    html += `<option value="${escapeHtml(p.id)}" ${isSelected}>${escapeHtml(p.name)}</option>`;
+  });
+  select.innerHTML = html;
+
+  if (deleteBtn) {
+    if (state.activeReportPresetName) {
+      deleteBtn.classList.remove('hidden');
+    } else {
+      deleteBtn.classList.add('hidden');
+    }
+  }
+}
+
+function onReportPresetSelected(presetId) {
+  if (!presetId) {
+    state.activeReportPresetName = '';
+    renderReportPresetSelect();
+    return;
+  }
+  const preset = (state.reportPresets || []).find(p => String(p.id) === String(presetId));
+  if (!preset) return;
+
+  state.activeReportPresetName = preset.name;
+  state.unterhaltLabelIds = Array.isArray(preset.label_ids) ? [...preset.label_ids] : [];
+  state.reportCategoryIds = Array.isArray(preset.category_ids) ? [...preset.category_ids] : [];
+
+  saveUnterhaltLabelIds(state.unterhaltLabelIds);
+  renderUnterhaltLabelChips();
+  renderReportCategoryFilterCheckboxes();
+  renderReportCategoryChips();
+  renderReportPresetSelect();
+  loadUnterhaltView();
+}
+
+function saveReportPresetPrompt() {
+  const defaultName = state.activeReportPresetName || '';
+  const name = prompt('Bitte einen Namen für das Filter-Preset eingeben:', defaultName);
+  if (!name || !name.trim()) return;
+
+  const cleanName = name.trim();
+  let presets = getSavedReportPresets();
+  const existingIndex = presets.findIndex(p => p.name.toLowerCase() === cleanName.toLowerCase());
+
+  const presetObj = {
+    id: existingIndex >= 0 ? presets[existingIndex].id : 'preset_' + Date.now(),
+    name: cleanName,
+    label_ids: state.unterhaltLabelIds ? [...state.unterhaltLabelIds] : [],
+    category_ids: state.reportCategoryIds ? [...state.reportCategoryIds] : []
+  };
+
+  if (existingIndex >= 0) {
+    presets[existingIndex] = presetObj;
+  } else {
+    presets.push(presetObj);
+  }
+
+  saveReportPresetsToStorage(presets);
+  state.reportPresets = presets;
+  state.activeReportPresetName = cleanName;
+  renderReportPresetSelect();
+  showToast && showToast(`Preset „${cleanName}“ gespeichert`, 'success');
+}
+
+function deleteCurrentReportPreset() {
+  if (!state.activeReportPresetName) return;
+  if (!confirm(`Soll das Preset „${state.activeReportPresetName}“ wirklich gelöscht werden?`)) return;
+
+  let presets = getSavedReportPresets();
+  presets = presets.filter(p => p.name !== state.activeReportPresetName);
+  saveReportPresetsToStorage(presets);
+  state.reportPresets = presets;
+  state.activeReportPresetName = '';
+  renderReportPresetSelect();
+  showToast && showToast('Preset gelöscht', 'info');
+}
+
+function resetReportFilters() {
+  state.unterhaltLabelIds = [];
+  state.reportCategoryIds = [];
+  state.activeReportPresetName = '';
+  saveUnterhaltLabelIds([]);
+  renderUnterhaltLabelChips();
+  renderReportCategoryFilterCheckboxes();
+  renderReportCategoryChips();
+  renderReportPresetSelect();
+  loadUnterhaltView();
+}
+
 function changeUnterhaltMonth(delta) {
   if (!state.unterhaltDate) {
     const d = new Date();
     d.setDate(1);
-    d.setMonth(d.getMonth() - 1);
     state.unterhaltDate = d;
   }
   const d = new Date(state.unterhaltDate);
@@ -4982,6 +5106,8 @@ function toggleUnterhaltLabel(id) {
   } else {
     state.unterhaltLabelIds.push(numId);
   }
+  state.activeReportPresetName = '';
+  renderReportPresetSelect();
   saveUnterhaltLabelIds(state.unterhaltLabelIds);
   renderUnterhaltLabelChips();
   loadUnterhaltView();
@@ -4989,6 +5115,8 @@ function toggleUnterhaltLabel(id) {
 
 function selectAllUnterhaltLabels() {
   state.unterhaltLabelIds = state.labels.map(l => l.id);
+  state.activeReportPresetName = '';
+  renderReportPresetSelect();
   saveUnterhaltLabelIds(state.unterhaltLabelIds);
   renderUnterhaltLabelChips();
   loadUnterhaltView();
@@ -4996,6 +5124,8 @@ function selectAllUnterhaltLabels() {
 
 function clearAllUnterhaltLabels() {
   state.unterhaltLabelIds = [];
+  state.activeReportPresetName = '';
+  renderReportPresetSelect();
   saveUnterhaltLabelIds(state.unterhaltLabelIds);
   renderUnterhaltLabelChips();
   loadUnterhaltView();
@@ -5029,11 +5159,174 @@ function renderUnterhaltLabelChips() {
   refreshIcons();
 }
 
+// Category filter functions for Reports
+function toggleReportCategoryDropdown(e) {
+  closeQuickPopovers();
+  if (e) e.stopPropagation();
+  const pop = document.getElementById('popover-report-categories');
+  if (pop) {
+    pop.classList.toggle('hidden');
+    if (!pop.classList.contains('hidden')) {
+      renderReportCategoryFilterCheckboxes();
+      setTimeout(() => {
+        const searchInput = document.getElementById('report-category-filter-search');
+        if (searchInput) searchInput.focus();
+      }, 50);
+    }
+  }
+  refreshIcons();
+}
+
+function renderReportCategoryFilterCheckboxes() {
+  const container = document.getElementById('report-category-checkboxes-list');
+  if (!container) return;
+
+  const searchInput = document.getElementById('report-category-filter-search');
+  const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+
+  const parents = (state.categories || []).filter(c => !c.parent_id);
+  const childrenMap = {};
+  (state.categories || []).filter(c => c.parent_id).forEach(c => {
+    if (!childrenMap[c.parent_id]) childrenMap[c.parent_id] = [];
+    childrenMap[c.parent_id].push(c);
+  });
+
+  const selectedCatIds = state.reportCategoryIds || [];
+  const isNoneChecked = selectedCatIds.includes('none');
+
+  let html = '';
+  if (!query || 'ohne kategorie'.includes(query) || 'keine'.includes(query)) {
+    html += `
+      <label class="flex items-center gap-2 p-1.5 hover:bg-slate-50 rounded cursor-pointer">
+        <input type="checkbox" value="none" ${isNoneChecked ? 'checked' : ''} onchange="onReportCategoryFilterCheckboxChange(this)" class="rounded text-purple-600 focus:ring-0">
+        <span class="text-slate-700">[!] Ohne Kategorie</span>
+      </label>
+    `;
+  }
+
+  parents.forEach(p => {
+    const children = childrenMap[p.id] || [];
+    const parentMatches = !query || p.name.toLowerCase().includes(query);
+    const matchingChildren = children.filter(c => !query || c.name.toLowerCase().includes(query));
+
+    if (parentMatches || matchingChildren.length > 0) {
+      const isParentChecked = selectedCatIds.includes(String(p.id));
+      html += `
+        <div class="py-1">
+          <label class="flex items-center gap-2 p-1 hover:bg-slate-50 rounded font-semibold text-slate-800 cursor-pointer">
+            <input type="checkbox" value="${p.id}" ${isParentChecked ? 'checked' : ''} onchange="onReportCategoryFilterCheckboxChange(this)" class="rounded text-purple-600 focus:ring-0">
+            <span>${escapeHtml(p.name)}</span>
+          </label>
+      `;
+
+      const displayChildren = parentMatches && !query ? children : (query ? matchingChildren : children);
+      if (displayChildren.length > 0) {
+        html += `<div class="pl-5 space-y-1">`;
+        displayChildren.forEach(c => {
+          const isChildChecked = selectedCatIds.includes(String(c.id));
+          html += `
+            <label class="flex items-center gap-2 p-1 hover:bg-slate-50 rounded text-slate-600 cursor-pointer">
+              <input type="checkbox" value="${c.id}" ${isChildChecked ? 'checked' : ''} onchange="onReportCategoryFilterCheckboxChange(this)" class="rounded text-purple-600 focus:ring-0">
+              <span>${escapeHtml(c.name)}</span>
+            </label>
+          `;
+        });
+        html += `</div>`;
+      }
+      html += `</div>`;
+    }
+  });
+
+  container.innerHTML = html;
+  refreshIcons();
+}
+
+function onReportCategoryFilterCheckboxChange(cb) {
+  const val = cb.value;
+  if (!state.reportCategoryIds) state.reportCategoryIds = [];
+  if (cb.checked) {
+    if (!state.reportCategoryIds.includes(val)) {
+      state.reportCategoryIds.push(val);
+    }
+  } else {
+    state.reportCategoryIds = state.reportCategoryIds.filter(x => x !== val);
+  }
+  state.activeReportPresetName = '';
+  renderReportPresetSelect();
+  renderReportCategoryChips();
+  loadUnterhaltView();
+}
+
+function selectAllReportCategories(all = true) {
+  if (all) {
+    const ids = ['none'];
+    (state.categories || []).forEach(c => ids.push(String(c.id)));
+    state.reportCategoryIds = ids;
+  } else {
+    state.reportCategoryIds = [];
+  }
+  state.activeReportPresetName = '';
+  renderReportPresetSelect();
+  renderReportCategoryFilterCheckboxes();
+  renderReportCategoryChips();
+  loadUnterhaltView();
+}
+
+function clearAllReportCategories() {
+  selectAllReportCategories(false);
+}
+
+function removeReportCategoryFilter(catId) {
+  state.reportCategoryIds = (state.reportCategoryIds || []).filter(x => x !== String(catId));
+  state.activeReportPresetName = '';
+  renderReportPresetSelect();
+  renderReportCategoryFilterCheckboxes();
+  renderReportCategoryChips();
+  loadUnterhaltView();
+}
+
+function renderReportCategoryChips() {
+  const container = document.getElementById('report-category-chips');
+  const triggerLabel = document.getElementById('label-report-selected-categories');
+  const selected = state.reportCategoryIds || [];
+
+  if (triggerLabel) {
+    if (selected.length === 0) {
+      triggerLabel.textContent = 'Alle Kategorien (Kein Filter)';
+    } else {
+      triggerLabel.textContent = `${selected.length} Kategorie${selected.length === 1 ? '' : 'n'} gefiltert`;
+    }
+  }
+
+  if (!container) return;
+  if (selected.length === 0) {
+    container.innerHTML = '<span class="text-[11px] text-slate-400">Keine Einschränkung (alle Kategorien eingeschlossen)</span>';
+    return;
+  }
+
+  let html = '';
+  selected.forEach(id => {
+    let name = '';
+    if (id === 'none') {
+      name = 'Ohne Kategorie';
+    } else {
+      const cat = (state.categories || []).find(c => String(c.id) === String(id));
+      name = cat ? cat.name : `Kat. #${id}`;
+    }
+    html += `
+      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-[11px] font-medium">
+        <span>${escapeHtml(name)}</span>
+        <button type="button" onclick="removeReportCategoryFilter('${id}')" class="hover:text-purple-950 font-bold ml-0.5">×</button>
+      </span>
+    `;
+  });
+  container.innerHTML = html;
+}
+
 async function loadUnterhaltView() {
   if (!state.unterhaltDate) {
     const d = new Date();
     d.setDate(1);
-    d.setMonth(d.getMonth() - 1);
     state.unterhaltDate = d;
   }
 
@@ -5042,7 +5335,13 @@ async function loadUnterhaltView() {
     state.unterhaltLabelIds = saved !== null ? saved : [];
   }
 
+  if (!state.reportPresets || state.reportPresets.length === 0) {
+    state.reportPresets = getSavedReportPresets();
+  }
+
   renderUnterhaltLabelChips();
+  renderReportCategoryChips();
+  renderReportPresetSelect();
 
   const year = state.unterhaltDate.getFullYear();
   const month = state.unterhaltDate.getMonth();
@@ -5059,33 +5358,41 @@ async function loadUnterhaltView() {
 
   const labelSummaryEl = document.getElementById('unterhalt-labels-summary');
   if (labelSummaryEl) {
-    if (!state.unterhaltLabelIds || state.unterhaltLabelIds.length === 0) {
-      labelSummaryEl.textContent = 'Keine Labels gewählt';
-      labelSummaryEl.title = '';
+    const activeLabelNames = (state.unterhaltLabelIds || []).map(id => state.labels.find(l => l.id === id)?.name || id);
+    const activeCatCount = (state.reportCategoryIds || []).length;
+    const parts = [];
+    if (activeLabelNames.length > 0) parts.push(`Labels: ${activeLabelNames.join(', ')}`);
+    if (activeCatCount > 0) parts.push(`${activeCatCount} Kategorie(n)`);
+    if (parts.length === 0) {
+      labelSummaryEl.textContent = 'Alle Umsätze (keine Filter)';
+      labelSummaryEl.title = 'Alle Umsätze (keine Filter)';
     } else {
-      const names = state.unterhaltLabelIds.map(id => state.labels.find(l => l.id === id)?.name || id).join(', ');
-      labelSummaryEl.textContent = names;
-      labelSummaryEl.title = names;
+      const summaryText = parts.join(' | ');
+      labelSummaryEl.textContent = summaryText;
+      labelSummaryEl.title = summaryText;
     }
   }
 
-  if (!state.unterhaltLabelIds || state.unterhaltLabelIds.length === 0) {
-    window._unterhaltData = { categories: [], total_amount: 0, total_count: 0, transactions: [] };
-    renderUnterhaltTable(window._unterhaltData, true);
-    return;
-  }
-
   try {
-    const labelParams = state.unterhaltLabelIds.join(',');
-    const res = await fetch(`/api/unterhalt?start_date=${startDate}&end_date=${endDate}&label_ids=${labelParams}`).then(r => r.json());
+    const params = new URLSearchParams();
+    params.set('start_date', startDate);
+    params.set('end_date', endDate);
+    if (state.unterhaltLabelIds && state.unterhaltLabelIds.length > 0) {
+      params.set('label_ids', state.unterhaltLabelIds.join(','));
+    }
+    if (state.reportCategoryIds && state.reportCategoryIds.length > 0) {
+      params.set('category_ids', state.reportCategoryIds.join(','));
+    }
+
+    const res = await fetch(`/api/reports?${params.toString()}`).then(r => r.json());
     window._unterhaltData = res;
     renderUnterhaltTable(res, false);
   } catch (err) {
-    console.error('Fehler beim Laden der Unterhaltsdaten:', err);
+    console.error('Fehler beim Laden der Berichtsdaten:', err);
   }
 }
 
-function renderUnterhaltTable(data, noLabels = false) {
+function renderUnterhaltTable(data, noFilters = false) {
   const sumEl = document.getElementById('unterhalt-sum-total');
   const countEl = document.getElementById('unterhalt-count-total');
   const catCountEl = document.getElementById('unterhalt-cat-count');
@@ -5096,6 +5403,7 @@ function renderUnterhaltTable(data, noLabels = false) {
   const emptyDesc = document.getElementById('unterhalt-empty-desc');
   const tableEl = document.getElementById('unterhalt-table');
   const exportBtn = document.getElementById('btn-unterhalt-pdf');
+  const exportCsvBtn = document.getElementById('btn-unterhalt-csv');
 
   const totalAmount = data ? (data.total_amount || 0) : 0;
   const totalCount = data ? (data.total_count || 0) : 0;
@@ -5105,20 +5413,6 @@ function renderUnterhaltTable(data, noLabels = false) {
   if (countEl) countEl.textContent = `${totalCount} Buchung${totalCount === 1 ? '' : 'en'}`;
   if (catCountEl) catCountEl.textContent = `${categories.length} Kategorie${categories.length === 1 ? '' : 'n'}`;
 
-  if (noLabels) {
-    if (emptyState) {
-      emptyState.classList.remove('hidden');
-      if (emptyTitle) emptyTitle.textContent = 'Bitte mindestens ein Label auswählen';
-      if (emptyDesc) emptyDesc.textContent = 'Wähle oben mindestens ein Label aus (z. B. für deine Kinder), um die Unterhaltsbuchungen zu berechnen.';
-    }
-    if (tbody) tbody.innerHTML = '';
-    if (tfoot) tfoot.innerHTML = '';
-    if (tableEl) tableEl.classList.add('hidden');
-    if (exportBtn) exportBtn.disabled = true;
-    refreshIcons();
-    return;
-  }
-
   if (categories.length === 0) {
     const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
     const curMonthName = state.unterhaltDate ? monthNames[state.unterhaltDate.getMonth()] : '';
@@ -5126,13 +5420,14 @@ function renderUnterhaltTable(data, noLabels = false) {
 
     if (emptyState) {
       emptyState.classList.remove('hidden');
-      if (emptyTitle) emptyTitle.textContent = 'Keine Unterhaltsbuchungen gefunden';
-      if (emptyDesc) emptyDesc.textContent = `Für ${curMonthName} ${curYear} wurden keine Buchungen mit den ausgewählten Labels gefunden.`;
+      if (emptyTitle) emptyTitle.textContent = 'Keine Buchungen gefunden';
+      if (emptyDesc) emptyDesc.textContent = `Für ${curMonthName} ${curYear} wurden keine passenden Buchungen gefunden.`;
     }
     if (tbody) tbody.innerHTML = '';
     if (tfoot) tfoot.innerHTML = '';
     if (tableEl) tableEl.classList.add('hidden');
     if (exportBtn) exportBtn.disabled = true;
+    if (exportCsvBtn) exportCsvBtn.disabled = true;
     refreshIcons();
     return;
   }
@@ -5140,6 +5435,7 @@ function renderUnterhaltTable(data, noLabels = false) {
   if (emptyState) emptyState.classList.add('hidden');
   if (tableEl) tableEl.classList.remove('hidden');
   if (exportBtn) exportBtn.disabled = false;
+  if (exportCsvBtn) exportCsvBtn.disabled = false;
 
   // Render Table Rows
   if (tbody) {
@@ -5213,7 +5509,7 @@ function renderUnterhaltTable(data, noLabels = false) {
           <i data-lucide="calculator" class="w-5 h-5 text-purple-600 inline"></i>
         </td>
         <td class="py-3.5 px-4 text-sm md:text-base font-extrabold uppercase tracking-wide">
-          Gesamtsumme Unterhalt
+          Gesamtsumme
         </td>
         <td class="py-3.5 px-4 text-center font-bold text-slate-700">
           ${totalCount} Buchung${totalCount === 1 ? '' : 'en'} in ${categories.length} Kategorie${categories.length === 1 ? '' : 'n'}
@@ -5262,6 +5558,63 @@ function toggleAllUnterhaltDetails() {
   }
 }
 
+function getReportFileBaseName(year, month) {
+  const monthStr = `${year}_${String(month + 1).padStart(2, '0')}`;
+  const presetName = state.activeReportPresetName ? state.activeReportPresetName.trim() : '';
+  if (presetName) {
+    const sanitizedPreset = presetName.replace(/[/\\?%*:|"<>]/g, '_').trim();
+    return `${sanitizedPreset}_${monthStr}`;
+  }
+  return `Bericht_${monthStr}`;
+}
+
+function exportUnterhaltCSV() {
+  if (!window._unterhaltData || !window._unterhaltData.transactions || window._unterhaltData.transactions.length === 0) {
+    alert('Keine Buchungsdaten für den ausgewählten Monat vorhanden.');
+    return;
+  }
+
+  const data = window._unterhaltData;
+  const year = state.unterhaltDate.getFullYear();
+  const month = state.unterhaltDate.getMonth();
+  const filename = `${getReportFileBaseName(year, month)}.csv`;
+
+  const headers = ['Datum', 'Kategorie', 'Hauptkategorie', 'Empfänger', 'Verwendungszweck', 'Konto', 'Labels', 'Betrag'];
+  const rows = data.transactions.map(t => [
+    t.date || '',
+    t.category_name || 'Ohne Kategorie',
+    t.parent_category_name || '',
+    t.payee || '',
+    t.purpose || '',
+    t.account_name || '',
+    t.labels_str || '',
+    (typeof t.cost === 'number' ? t.cost.toFixed(2).replace('.', ',') : (t.cost || '0,00'))
+  ]);
+
+  const escapeCsvCell = (val) => {
+    const str = String(val == null ? '' : val);
+    if (str.includes(';') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+
+  const csvContent = '\uFEFF' + [
+    headers.map(escapeCsvCell).join(';'),
+    ...rows.map(r => r.map(escapeCsvCell).join(';'))
+  ].join('\r\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 async function exportUnterhaltPDF() {
   if (!window._unterhaltData || !window._unterhaltData.categories || window._unterhaltData.categories.length === 0) {
     alert('Keine Buchungsdaten für den ausgewählten Monat vorhanden.');
@@ -5278,7 +5631,7 @@ async function exportUnterhaltPDF() {
   const activeLabelNames = (state.unterhaltLabelIds || [])
     .map(id => state.labels.find(l => l.id === id)?.name)
     .filter(Boolean)
-    .join(', ') || 'Alle';
+    .join(', ') || 'Keine / Alle';
 
   const jsPDFClass = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : window.jsPDF;
   if (!jsPDFClass) {
@@ -5297,11 +5650,15 @@ async function exportUnterhaltPDF() {
   const darkText = [30, 41, 59];       // slate-800
   const mutedText = [100, 116, 139];   // slate-500
 
+  const reportTitle = (state.activeReportPresetName && state.activeReportPresetName.trim()) 
+    ? state.activeReportPresetName.trim() 
+    : 'Berichte & Auswertungen';
+
   // Document Title
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(20);
   doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-  doc.text('Unterhaltsübersicht', 14, 20);
+  doc.text(reportTitle, 14, 20);
 
   // Subtitle / Period
   doc.setFont('helvetica', 'bold');
@@ -5327,16 +5684,11 @@ async function exportUnterhaltPDF() {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(darkText[0], darkText[1], darkText[2]);
-  doc.text('Gesamtsumme Unterhalt:', 18, 54);
+  doc.text('Gesamtsumme:', 18, 54);
 
   doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
   doc.setFontSize(13);
-  doc.text(formatCurrency(data.total_amount), 75, 54);
-
-  doc.setFontSize(9.5);
-  doc.setTextColor(mutedText[0], mutedText[1], mutedText[2]);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`(${data.total_count} Buchungen in ${data.categories.length} Kategorie${data.categories.length === 1 ? '' : 'n'})`, 122, 54);
+  doc.text(formatCurrency(data.total_amount), 55, 54);
 
   // Table 1: Categories Summary
   const catRows = data.categories.map((c, i) => [
@@ -5351,7 +5703,14 @@ async function exportUnterhaltPDF() {
       startY: 64,
       head: [['#', 'Kategorie', 'Buchungen', 'Summe']],
       body: catRows,
-      foot: [['', 'Gesamtsumme', `${data.total_count}`, formatCurrency(data.total_amount)]],
+      foot: [
+        [
+          { content: '', styles: { halign: 'center' } },
+          { content: 'Gesamtsumme', styles: { fontStyle: 'bold' } },
+          { content: `${data.total_count}`, styles: { halign: 'center', fontStyle: 'bold' } },
+          { content: formatCurrency(data.total_amount), styles: { halign: 'right', fontStyle: 'bold' } }
+        ]
+      ],
       theme: 'grid',
       headStyles: {
         fillColor: primaryColor,
@@ -5397,9 +5756,17 @@ async function exportUnterhaltPDF() {
 
     doc.autoTable({
       startY: detailStartY + 4,
+      showFoot: 'lastPage',
       head: [['Datum', 'Kategorie', 'Empfänger / Verwendungszweck', 'Konto', 'Labels', 'Betrag']],
       body: txRows,
-      foot: [['', '', 'Gesamtsumme', '', '', formatCurrency(data.total_amount)]],
+      foot: [
+        [
+          { content: '', colSpan: 2 },
+          { content: 'Gesamtsumme', styles: { fontStyle: 'bold' } },
+          { content: '', colSpan: 2 },
+          { content: formatCurrency(data.total_amount), styles: { halign: 'right', fontStyle: 'bold' } }
+        ]
+      ],
       theme: 'striped',
       headStyles: {
         fillColor: slateHeader,
@@ -5432,7 +5799,7 @@ async function exportUnterhaltPDF() {
         doc.setFontSize(8);
         doc.setTextColor(148, 163, 184);
         doc.text(
-          `VauKash | Unterhaltsübersicht ${monthYearStr} | Seite ${pageData.pageNumber}`,
+          `VauKash | ${reportTitle} ${monthYearStr} | Seite ${pageData.pageNumber}`,
           doc.internal.pageSize.width / 2,
           doc.internal.pageSize.height - 8,
           { align: 'center' }
@@ -5441,7 +5808,7 @@ async function exportUnterhaltPDF() {
     });
   }
 
-  const filename = `Unterhaltsuebersicht_${year}_${String(month + 1).padStart(2, '0')}.pdf`;
+  const filename = `${getReportFileBaseName(year, month)}.pdf`;
   doc.save(filename);
 }
 
@@ -9607,17 +9974,17 @@ const HELP_CATALOG = {
   },
 
   'view-unterhalt': {
-    title: 'Unterhaltsübersicht & Abrechnung',
+    title: 'Berichte & Auswertungen',
     category: 'Spezialauswertungen',
-    icon: 'heart-handshake',
+    icon: 'file-text',
     content: `
-      <p class="mb-3">Eine spezialisierte Ansicht zur lückenlosen Dokumentation und Abrechnung von Unterhalts- und Betreuungskosten (z. B. für Kinder oder Angehörige).</p>
+      <p class="mb-3">Eine flexible Berichts- und Auswertungsansicht zur lückenlosen Dokumentation und Aufstellung von Ausgaben nach Labels und Kategorien (z. B. Unterhalt, Reisekosten oder Sonderprojekte).</p>
       <h4 class="font-bold text-slate-800 text-xs mb-1.5 uppercase tracking-wide">Arbeitsweise:</h4>
       <ul class="list-disc pl-4 space-y-1.5 mb-3 text-slate-600">
-        <li>Weise Unterhaltsbuchungen ein bestimmtes Label zu (z. B. <em>Unterhalt</em> oder den Namen des Kindes).</li>
-        <li>Wähle den Auswertungsmonat und die relevanten Labels.</li>
-        <li>Die Tabelle schlüsselt alle Aufwendungen nach Kategorien und Belegen übersichtlich auf.</li>
-        <li><strong>PDF-Export:</strong> Erstelle mit einem Klick einen sauberen, gerichtsfesten PDF-Monatsnachweis inklusive Gesamtsummen.</li>
+        <li>Wähle den Auswertungsmonat sowie die gewünschten Labels und/oder Kategorien aus.</li>
+        <li><strong>Presets:</strong> Speichere deine bevorzugten Label- und Kategoriekombinationen als Preset ab, um sie jederzeit mit einem Klick abzurufen.</li>
+        <li>Die Tabelle schlüsselt alle Aufwendungen nach Kategorien und Einzelbuchungen übersichtlich auf.</li>
+        <li><strong>Exporte:</strong> Erstelle mit einem Klick einen sauberen PDF-Monatsbericht oder lade alle Buchungen als CSV-Datei herunter.</li>
       </ul>
     `
   },

@@ -872,10 +872,11 @@ def get_rule_anchor_ym(rule, all_txs=None):
     return datetime.now().strftime('%Y-%m')
 
 
-def get_recurring_streams_with_anchors(conn):
+def get_recurring_streams_with_anchors(conn, account_id=None):
     """
     Returns list of recurring streams with normalized fields, category details,
     and anchor_ym for quarterly/yearly intervals.
+    If account_id is provided, filters streams to only those that apply to the given account.
     """
     cur = conn.cursor()
     cur.execute("""
@@ -891,17 +892,27 @@ def get_recurring_streams_with_anchors(conn):
     recurring_streams = []
 
     if rules:
-        has_non_monthly = any(r.get('recurrence_interval') in ('quarterly', 'yearly') for r in rules)
-        all_txs = None
-        if has_non_monthly:
-            cur.execute("SELECT id, date, amount, payee, purpose FROM transactions ORDER BY date DESC")
-            all_txs = [dict(t) for t in cur.fetchall()]
+        cur.execute("SELECT id, account_id, date, amount, payee, purpose FROM transactions ORDER BY date DESC")
+        all_txs = [dict(t) for t in cur.fetchall()]
 
         for r in rules:
+            # If account_id filter is requested, check if this rule matches transactions in account_id
+            if account_id:
+                has_account_match = False
+                for tx in all_txs:
+                    if tx.get('account_id') == int(account_id):
+                        if match_recurring_rule(r, tx['amount'], tx['date'], tx['payee'], tx['purpose']):
+                            has_account_match = True
+                            break
+                if not has_account_match:
+                    continue
+
             interval = r.get('recurrence_interval', 'monthly')
             anchor_ym = None
             if interval in ('quarterly', 'yearly'):
-                anchor_ym = get_rule_anchor_ym(r, all_txs)
+                # For anchor finding, if account_id is specified, prioritize or restrict to that account's txs
+                cand_txs = [t for t in all_txs if t.get('account_id') == int(account_id)] if account_id else all_txs
+                anchor_ym = get_rule_anchor_ym(r, cand_txs)
 
             title = r.get('payee_pattern') or r.get('match_pattern') or r.get('name') or "Wiederkehrend"
             recurring_streams.append({
@@ -925,7 +936,7 @@ def get_recurring_streams_with_anchors(conn):
                 'parent_name': r.get('parent_name')
             })
     else:
-        cur.execute("""
+        fallback_sql = """
             SELECT t.id, t.payee, t.purpose, t.amount, t.recurrence_interval, t.date,
                    t.category_id, c.name as category_name, c.color as category_color, c.icon as category_icon, c.type as category_type,
                    p.name as parent_name
@@ -933,8 +944,14 @@ def get_recurring_streams_with_anchors(conn):
             LEFT JOIN categories c ON t.category_id = c.id
             LEFT JOIN categories p ON c.parent_id = p.id
             WHERE t.is_recurring = 1 AND t.is_transfer = 0
-            ORDER BY t.date DESC
-        """)
+        """
+        params = []
+        if account_id:
+            fallback_sql += " AND t.account_id = ?"
+            params.append(account_id)
+        fallback_sql += " ORDER BY t.date DESC"
+
+        cur.execute(fallback_sql, params)
         rows = [dict(r) for r in cur.fetchall()]
         seen_keys = set()
         for r in rows:
@@ -996,7 +1013,7 @@ def get_fulfilled_recurring_stream_ids(conn, ym, account_id=None, recurring_stre
     Returns a set of fulfilled IDs, e.g. {'rule_1', 'rule_2', 'rule_7:4'}.
     """
     if recurring_streams is None:
-        recurring_streams = get_recurring_streams_with_anchors(conn)
+        recurring_streams = get_recurring_streams_with_anchors(conn, account_id=account_id)
     if not recurring_streams:
         return set()
 

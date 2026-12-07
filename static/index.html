@@ -112,9 +112,9 @@
           <span class="sidebar-text truncate">Statistiken</span>
         </button>
 
-        <button onclick="switchView('unterhalt')" id="nav-desktop-unterhalt" title="Unterhalt" class="nav-item w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/60">
-          <i data-lucide="heart-handshake" class="w-5 h-5 text-purple-400 flex-shrink-0"></i>
-          <span class="sidebar-text truncate">Unterhalt</span>
+        <button onclick="switchView('unterhalt')" id="nav-desktop-unterhalt" title="Berichte" class="nav-item w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/60">
+          <i data-lucide="file-text" class="w-5 h-5 text-purple-400 flex-shrink-0"></i>
+          <span class="sidebar-text truncate">Berichte</span>
         </button>
 
         <button onclick="switchView('amortization')" id="nav-desktop-amortization" title="Tilgungspläne" class="nav-item w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/60">
@@ -1079,22 +1079,22 @@
       </div>
 
       <!-- ===================================================================== -->
-      <!-- VIEW: UNTERHALTSÜBERSICHT -->
+      <!-- VIEW: BERICHTE & AUSWERTUNGEN -->
       <!-- ===================================================================== -->
       <div id="view-unterhalt" class="hidden space-y-6 max-w-5xl mx-auto">
         <div class="bg-white p-5 md:p-6 rounded-2xl border border-slate-200 card-shadow space-y-5">
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <i data-lucide="heart-handshake" class="w-5 h-5 text-purple-600"></i>
-                <span>Unterhaltsübersicht</span>
+                <i data-lucide="file-text" class="w-5 h-5 text-purple-600"></i>
+                <span>Berichte &amp; Auswertungen</span>
               </h2>
               <p class="text-xs text-slate-500 mt-0.5">
-                Kategoriengenaue Aufstellung der Unterhaltsaufwendungen nach ausgewählten Labels.
+                Kategoriengenaue Aufstellung und monatliche Auswertungen nach ausgewählten Labels und Kategorien.
               </p>
             </div>
 
-            <!-- Month Switcher & Actions -->
+            <!-- Month Switcher, Presets & Actions -->
             <div class="flex flex-wrap items-center gap-2">
               <div class="flex items-center gap-1.5 bg-slate-100 rounded-xl p-1 border border-slate-200">
                 <button onclick="changeUnterhaltMonth(-1)" title="Vorheriger Monat" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 shadow-sm transition-colors">
@@ -1107,45 +1107,111 @@
                   <i data-lucide="chevron-right" class="w-4 h-4"></i>
                 </button>
               </div>
-              <button onclick="resetUnterhaltMonthToPrevious()" class="text-xs text-purple-700 hover:text-purple-800 font-semibold px-2.5 py-1.5 rounded-lg bg-purple-50 border border-purple-200 transition-colors" title="Auf den vorherigen Monat zurücksetzen">
-                Vormonat
-              </button>
-              <button onclick="resetUnterhaltMonthToCurrent()" class="text-xs text-slate-600 hover:text-slate-800 font-semibold px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 transition-colors" title="Aktueller Monat">
-                Heute
-              </button>
-              <button onclick="exportUnterhaltPDF()" id="btn-unterhalt-pdf" class="text-xs bg-purple-600 hover:bg-purple-700 text-white font-semibold px-3 py-2 rounded-lg shadow-sm flex items-center gap-1.5 transition-colors">
+
+              <!-- Export Buttons -->
+              <button onclick="exportUnterhaltPDF()" id="btn-unterhalt-pdf" class="text-xs bg-purple-600 hover:bg-purple-700 text-white font-semibold px-3 py-2 rounded-lg shadow-sm flex items-center gap-1.5 transition-colors" title="Als PDF exportieren">
                 <i data-lucide="file-down" class="w-4 h-4"></i>
                 <span>PDF Export</span>
               </button>
-              <button onclick="openHelp('view-unterhalt')" title="Hilfe zur Unterhaltsübersicht" class="p-2 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 border border-slate-200 transition-colors flex items-center justify-center">
+              <button onclick="exportUnterhaltCSV()" id="btn-unterhalt-csv" class="text-xs bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold px-3 py-2 rounded-lg shadow-sm flex items-center gap-1.5 transition-colors" title="Als CSV exportieren">
+                <i data-lucide="download" class="w-4 h-4 text-slate-600"></i>
+                <span>CSV Export</span>
+              </button>
+              <button onclick="openHelp('view-unterhalt')" title="Hilfe zu Berichten" class="p-2 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 border border-slate-200 transition-colors flex items-center justify-center">
                 <i data-lucide="help-circle" class="w-4 h-4"></i>
               </button>
             </div>
           </div>
 
-          <!-- Label Multi-Selection Filter -->
-          <div class="bg-purple-50/60 border border-purple-100 rounded-xl p-4 space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <i data-lucide="tags" class="w-4 h-4 text-purple-600"></i>
-                <span class="text-xs md:text-sm font-bold text-slate-800">Labels für Unterhalt filtern:</span>
-                <span class="text-[11px] text-slate-500 hidden sm:inline">(Auswahl bleibt dauerhaft gespeichert)</span>
+          <!-- Preset Management Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+            <div class="flex items-center gap-2">
+              <i data-lucide="bookmark" class="w-4 h-4 text-purple-600 flex-shrink-0"></i>
+              <span class="font-bold text-slate-700">Filter-Preset:</span>
+              <select id="report-preset-select" onchange="onReportPresetSelected(this.value)" class="text-xs py-1.5 px-2.5 bg-white border border-slate-200 rounded-lg text-slate-800 font-medium focus:ring-2 focus:ring-purple-500/20 focus:outline-none min-w-[170px]">
+                <option value="">-- Preset wählen --</option>
+              </select>
+              <button type="button" id="btn-report-delete-preset" onclick="deleteCurrentReportPreset()" class="hidden p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg border border-transparent hover:border-rose-200 transition-colors" title="Aktuelles Preset löschen">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="saveReportPresetPrompt()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-purple-700 font-semibold hover:bg-purple-50 transition-colors shadow-xs">
+                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                <span>Als Preset speichern</span>
+              </button>
+              <button type="button" onclick="resetReportFilters()" class="text-slate-500 hover:text-slate-800 underline transition-colors">
+                Filter zurücksetzen
+              </button>
+            </div>
+          </div>
+
+          <!-- Multi-Selection Filter for Labels & Categories -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Label Filter Card -->
+            <div class="bg-purple-50/60 border border-purple-100 rounded-xl p-4 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="tags" class="w-4 h-4 text-purple-600"></i>
+                  <span class="text-xs md:text-sm font-bold text-slate-800">Labels filtern:</span>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                  <button onclick="selectAllUnterhaltLabels()" class="text-purple-700 hover:underline font-semibold">Alle wählen</button>
+                  <span class="text-slate-300">|</span>
+                  <button onclick="clearAllUnterhaltLabels()" class="text-slate-600 hover:underline">Keine</button>
+                </div>
               </div>
-              <div class="flex items-center gap-2 text-xs">
-                <button onclick="selectAllUnterhaltLabels()" class="text-purple-700 hover:underline font-semibold">Alle wählen</button>
-                <span class="text-slate-300">|</span>
-                <button onclick="clearAllUnterhaltLabels()" class="text-slate-600 hover:underline">Keine</button>
+              <div id="unterhalt-label-chips" class="flex flex-wrap gap-2 pt-1 max-h-44 overflow-y-auto">
+                <!-- Dynamically populated label checkboxes/chips -->
               </div>
             </div>
-            <div id="unterhalt-label-chips" class="flex flex-wrap gap-2 pt-1">
-              <!-- Dynamically populated label checkboxes/chips -->
+
+            <!-- Category Filter Card -->
+            <div class="bg-purple-50/60 border border-purple-100 rounded-xl p-4 space-y-2.5 relative">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="folder" class="w-4 h-4 text-purple-600"></i>
+                  <span class="text-xs md:text-sm font-bold text-slate-800">Kategorien filtern:</span>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                  <button onclick="selectAllReportCategories()" class="text-purple-700 hover:underline font-semibold">Alle wählen</button>
+                  <span class="text-slate-300">|</span>
+                  <button onclick="clearAllReportCategories()" class="text-slate-600 hover:underline">Keine</button>
+                </div>
+              </div>
+              <!-- Category Filter Trigger Button & Popover -->
+              <div class="relative">
+                <button type="button" onclick="toggleReportCategoryDropdown(event)" class="w-full flex items-center justify-between gap-2 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 hover:bg-slate-50 transition-colors font-medium">
+                  <span id="label-report-selected-categories" class="truncate">Alle Kategorien (Kein Filter)</span>
+                  <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 flex-shrink-0"></i>
+                </button>
+
+                <div id="popover-report-categories" class="hidden absolute left-0 right-0 z-40 mt-1 max-h-80 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl p-3 space-y-2">
+                  <div class="flex items-center justify-between pb-2 border-b border-slate-100 text-xs">
+                    <span class="font-bold text-slate-700">Kategorien auswählen</span>
+                    <div class="flex gap-2">
+                      <button type="button" onclick="selectAllReportCategories(true)" class="text-purple-700 hover:underline">Alle</button>
+                      <span>•</span>
+                      <button type="button" onclick="selectAllReportCategories(false)" class="text-slate-400 hover:underline">Keine</button>
+                    </div>
+                  </div>
+                  <div class="relative">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5"></i>
+                    <input type="text" id="report-category-filter-search" oninput="renderReportCategoryFilterCheckboxes()" placeholder="Kategorie suchen..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-purple-500">
+                  </div>
+                  <div id="report-category-checkboxes-list" class="space-y-1.5 text-xs max-h-52 overflow-y-auto"></div>
+                </div>
+              </div>
+              <div id="report-category-chips" class="flex flex-wrap gap-1.5 pt-1 max-h-24 overflow-y-auto">
+                <!-- Dynamically populated selected category badge chips -->
+              </div>
             </div>
           </div>
 
           <!-- Summary Metric Cards -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
-              <div class="text-xs text-slate-500 font-medium">Gesamtsumme Unterhalt</div>
+              <div class="text-xs text-slate-500 font-medium">Gesamtsumme</div>
               <div id="unterhalt-sum-total" class="text-lg md:text-2xl font-black text-purple-700 mt-1">0,00 €</div>
             </div>
             <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
@@ -1157,8 +1223,8 @@
               <div id="unterhalt-cat-count" class="text-lg md:text-xl font-bold text-slate-900 mt-1">0 Kategorien</div>
             </div>
             <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
-              <div class="text-xs text-slate-500 font-medium">Aktive Filter-Labels</div>
-              <div id="unterhalt-labels-summary" class="text-xs font-semibold text-slate-700 mt-1 truncate" title="">Keine Labels gewählt</div>
+              <div class="text-xs text-slate-500 font-medium">Aktive Filter</div>
+              <div id="unterhalt-labels-summary" class="text-xs font-semibold text-slate-700 mt-1 truncate" title="">Keine Filter aktiv</div>
             </div>
           </div>
         </div>
@@ -1206,9 +1272,9 @@
             <div class="w-12 h-12 rounded-full bg-purple-50 text-purple-500 flex items-center justify-center mx-auto">
               <i data-lucide="search-x" class="w-6 h-6"></i>
             </div>
-            <div class="text-sm font-semibold text-slate-800" id="unterhalt-empty-title">Keine Unterhaltsbuchungen gefunden</div>
+            <div class="text-sm font-semibold text-slate-800" id="unterhalt-empty-title">Keine Buchungen gefunden</div>
             <p class="text-xs text-slate-500 max-w-md mx-auto" id="unterhalt-empty-desc">
-              Für den ausgewählten Monat und die aktiven Labels liegen keine passenden Buchungen vor.
+              Für den ausgewählten Monat und die aktiven Filter liegen keine passenden Buchungen vor.
             </p>
           </div>
         </div>
@@ -2406,8 +2472,8 @@
       <span class="text-[10px] font-medium mt-0.5">Budgets</span>
     </button>
     <button onclick="switchView('unterhalt')" id="nav-mobile-unterhalt" class="flex flex-col items-center p-1 text-slate-400 hover:text-slate-700">
-      <i data-lucide="heart-handshake" class="w-5 h-5"></i>
-      <span class="text-[10px] font-medium mt-0.5">Unterhalt</span>
+      <i data-lucide="file-text" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium mt-0.5">Berichte</span>
     </button>
     <button onclick="switchView('amortization')" id="nav-mobile-amortization" class="flex flex-col items-center p-1 text-slate-400 hover:text-slate-700">
       <i data-lucide="calculator" class="w-5 h-5"></i>

@@ -230,17 +230,26 @@ def get_dashboard_stats(conn, account_id=None, start_date=None, end_date=None, a
         daily_forecast_exp = {d: 0.0 for d in all_dates}
 
         # Recurring streams
-        recurring_streams = get_recurring_streams_with_anchors(conn)
+        recurring_streams = get_recurring_streams_with_anchors(conn, account_id=account_id)
 
         # Precalculate fulfilled recurring streams for months in range
         fulfilled_streams_by_ym = {}
 
         # Pending tilgungen
-        cur.execute("""
-            SELECT due_date, amount
-            FROM amortization_installments
-            WHERE status = 'pending'
-        """)
+        amort_sql = """
+            SELECT i.due_date, i.amount
+            FROM amortization_installments i
+            JOIN amortization_plans p ON i.plan_id = p.id
+            LEFT JOIN accounts a ON p.account_id = a.id
+            WHERE i.status = 'pending'
+        """
+        amort_params = []
+        if account_id:
+            amort_sql += " AND p.account_id = ?"
+            amort_params.append(account_id)
+        else:
+            amort_sql += " AND (a.include_in_net_worth = 1 OR p.account_id IS NULL)"
+        cur.execute(amort_sql, amort_params)
         pending_amort = [dict(r) for r in cur.fetchall()]
 
         date_set = set(all_dates)
@@ -504,7 +513,7 @@ def get_net_worth_trend(conn, account_id=None, start_date=None, end_date=None):
 
     # Pre-fetch recurring streams and pending amortization if end_date > today_str
     has_future = (end_date > today_str)
-    recurring_streams = get_recurring_streams_with_anchors(conn) if has_future else []
+    recurring_streams = get_recurring_streams_with_anchors(conn, account_id=account_id) if has_future else []
     fulfilled_streams_by_ym = {}
 
     amort_by_date = {}
@@ -518,7 +527,7 @@ def get_net_worth_trend(conn, account_id=None, start_date=None, end_date=None):
         """
         amort_params = [today_str, end_date]
         if account_id:
-            amort_sql += " AND (p.account_id = ? OR p.account_id IS NULL)"
+            amort_sql += " AND p.account_id = ?"
             amort_params.append(account_id)
         else:
             amort_sql += " AND (a.include_in_net_worth = 1 OR p.account_id IS NULL)"
@@ -776,7 +785,7 @@ def get_month_course_forecast(conn, account_id=None, start_date=None, end_date=N
         except Exception:
             pass
 
-    recurring_streams = get_recurring_streams_with_anchors(conn)
+    recurring_streams = get_recurring_streams_with_anchors(conn, account_id=account_id)
     cur_ym_str = f"{cur_year:04d}-{cur_month:02d}"
     fulfilled_ids = get_fulfilled_recurring_stream_ids(conn, cur_ym_str, account_id, recurring_streams)
 
@@ -812,11 +821,20 @@ def get_month_course_forecast(conn, account_id=None, start_date=None, end_date=N
                         daily_forecast_exp[dom] += abs(amt)
 
     # Add pending tilgungen for this month
-    cur.execute("""
-        SELECT due_date, amount
-        FROM amortization_installments
-        WHERE status = 'pending' AND strftime('%Y-%m', due_date) = ?
-    """, (f"{cur_year:04d}-{cur_month:02d}",))
+    amort_sql = """
+        SELECT i.due_date, i.amount
+        FROM amortization_installments i
+        JOIN amortization_plans p ON i.plan_id = p.id
+        LEFT JOIN accounts a ON p.account_id = a.id
+        WHERE i.status = 'pending' AND strftime('%Y-%m', i.due_date) = ?
+    """
+    amort_params = [cur_ym_str]
+    if account_id:
+        amort_sql += " AND p.account_id = ?"
+        amort_params.append(account_id)
+    else:
+        amort_sql += " AND (a.include_in_net_worth = 1 OR p.account_id IS NULL)"
+    cur.execute(amort_sql, amort_params)
     for r in cur.fetchall():
         try:
             dom = int(r[0].split("-")[2])
@@ -1038,7 +1056,7 @@ def get_day_details(conn, date_str, account_id=None):
     today_ymd = now.strftime("%Y-%m-%d")
     is_future_day = (date_str > today_ymd)
     if is_future_day:
-        recurring_streams = get_recurring_streams_with_anchors(conn)
+        recurring_streams = get_recurring_streams_with_anchors(conn, account_id=account_id)
         fulfilled_ids = get_fulfilled_recurring_stream_ids(conn, target_ym_str, account_id, recurring_streams)
         for stream in recurring_streams:
             interval = stream.get('recurrence_interval') or stream.get('interval', 'monthly')
@@ -1082,14 +1100,17 @@ def get_day_details(conn, date_str, account_id=None):
                    parent.name as parent_name
             FROM amortization_installments i
             JOIN amortization_plans p ON i.plan_id = p.id
+            LEFT JOIN accounts a ON p.account_id = a.id
             LEFT JOIN categories c ON p.category_id = c.id
             LEFT JOIN categories parent ON c.parent_id = parent.id
             WHERE i.status = 'pending' AND i.due_date = ?
         """
         amort_params = [date_str]
         if account_id:
-            amort_sql += " AND (p.account_id = ? OR p.account_id IS NULL)"
+            amort_sql += " AND p.account_id = ?"
             amort_params.append(account_id)
+        else:
+            amort_sql += " AND (a.include_in_net_worth = 1 OR p.account_id IS NULL)"
         cur.execute(amort_sql, amort_params)
         
         for r in cur.fetchall():
@@ -1161,12 +1182,12 @@ def get_settlement_calculation(conn, start_date=None, end_date=None):
         "message": None
     }
 
-def get_unterhalt_data(conn, start_date=None, end_date=None, label_ids=None):
+def get_unterhalt_data(conn, start_date=None, end_date=None, label_ids=None, category_ids=None):
     """
-    Calculates maintenance (Unterhalt) expenses for a given period and set of labels.
+    Calculates report / maintenance expenses for a given period, labels and categories.
     Groups transactions by category, sums the costs, and provides category & overall totals.
     """
-    if not label_ids:
+    if not label_ids and not category_ids:
         return {
             "start_date": start_date,
             "end_date": end_date,
@@ -1177,12 +1198,22 @@ def get_unterhalt_data(conn, start_date=None, end_date=None, label_ids=None):
         }
 
     cur = conn.cursor()
-    placeholders = ",".join("?" * len(label_ids))
-    conditions = [
-        f"tl.label_id IN ({placeholders})",
-        "t.is_transfer = 0"
-    ]
-    params = list(label_ids)
+    conditions = ["t.is_transfer = 0"]
+    params = []
+
+    # Category filter
+    if category_ids:
+        c_placeholders = ",".join("?" * len(category_ids))
+        conditions.append(f"t.category_id IN ({c_placeholders})")
+        params.extend(category_ids)
+
+    # Label filter
+    join_labels = ""
+    if label_ids:
+        l_placeholders = ",".join("?" * len(label_ids))
+        join_labels = "JOIN transaction_labels tl ON t.id = tl.transaction_id"
+        conditions.append(f"tl.label_id IN ({l_placeholders})")
+        params.extend(label_ids)
 
     if start_date:
         conditions.append("t.date >= ?")
@@ -1199,7 +1230,7 @@ def get_unterhalt_data(conn, start_date=None, end_date=None, label_ids=None):
                p.id as parent_id, p.name as parent_name,
                a.name as account_name
         FROM transactions t
-        JOIN transaction_labels tl ON t.id = tl.transaction_id
+        {join_labels}
         LEFT JOIN categories c ON t.category_id = c.id
         LEFT JOIN categories p ON c.parent_id = p.id
         LEFT JOIN accounts a ON t.account_id = a.id

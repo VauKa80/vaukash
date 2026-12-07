@@ -11,7 +11,7 @@ import traceback
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from datetime import datetime
 
-from .database import get_db, init_db, DB_PATH
+from .database import get_db, init_db, DB_PATH, init_db_connection
 from .auth import (
     init_users_db,
     authenticate_user,
@@ -452,8 +452,9 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
 
             # Forecast API
             if path == "/api/stats/forecast":
+                account_id = query.get("account_id", [None])[0]
                 from .forecast_budget import get_forecast_stats
-                fc = get_forecast_stats(conn)
+                fc = get_forecast_stats(conn, account_id)
                 return self.send_json(fc)
 
             # Budget Report API
@@ -464,8 +465,8 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                 br = get_budget_report(conn, start_date, end_date)
                 return self.send_json(br)
 
-            # Unterhalt API
-            if path == "/api/unterhalt":
+            # Reports / Unterhalt API
+            if path in ("/api/unterhalt", "/api/reports"):
                 start_date = query.get("start_date", [None])[0]
                 end_date = query.get("end_date", [None])[0]
                 raw_lbl_ids = query.get("label_ids", []) + query.get("label_id", [])
@@ -475,7 +476,14 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                         lbl_tokens.extend([x.strip() for x in str(item).split(",") if x.strip()])
                 lbl_ids = [int(x) for x in set(lbl_tokens) if x.isdigit()]
 
-                u_data = get_unterhalt_data(conn, start_date=start_date, end_date=end_date, label_ids=lbl_ids)
+                raw_cat_ids = query.get("category_ids", []) + query.get("category_id", [])
+                cat_tokens = []
+                for item in raw_cat_ids:
+                    if item:
+                        cat_tokens.extend([x.strip() for x in str(item).split(",") if x.strip()])
+                cat_ids = [int(x) for x in set(cat_tokens) if x.isdigit()]
+
+                u_data = get_unterhalt_data(conn, start_date=start_date, end_date=end_date, label_ids=lbl_ids, category_ids=cat_ids)
                 return self.send_json(u_data)
 
             # Amortization suggestions for a transaction
