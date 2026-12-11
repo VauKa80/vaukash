@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VauKash - Deine Finanzen. Deine Daten. Deine Kontrolle.</title>
-  <meta name="description" content="VauKash ist die moderne, selbst gehostete Open-Source Finanzverwaltung. Flexible CSV-Imports, automatische Kategorisierung, Tilgungspläne, Prognosen, geplantes FinTS-Livebanking und 100% Privatsphäre.">
+  <meta name="description" content="VauKash ist die moderne, selbst gehostete Open-Source Finanzverwaltung. FinTS 3.0 Live-Banking, flexible CSV-Imports, automatische Kategorisierung, Tilgungspläne, Prognosen und 100% Privatsphäre.">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   
   <!-- Lokale Scripts ohne Drittanbieter-CDNs (100% DSGVO-konform) -->
@@ -105,7 +105,7 @@
       </h1>
 
       <p class="mt-6 text-lg sm:text-xl text-slate-300 max-w-2xl mx-auto font-normal leading-relaxed">
-        VauKash ist die moderne Finanzsoftware für Self-Hoster: Intelligente Regelerkennung, flexible CSV-Imports, Tilgungspläne, Cashflow-Prognosen & responsive PWA – mit geplanter FinTS-Schnittstelle und ohne Drittanbieter-Abo.
+        VauKash ist die moderne Finanzsoftware für Self-Hoster: FinTS/HBCI-Live-Banking mit TAN-Verfahren, intelligente Regelerkennung, flexible CSV-Imports, Tilgungspläne, Cashflow-Prognosen & responsive PWA – ohne Drittanbieter-Abo.
       </p>
 
       <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -309,12 +309,9 @@
           <div class="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-5">
             <i data-lucide="zap" class="w-6 h-6"></i>
           </div>
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-lg font-bold text-white">FinTS / HBCI Live-Banking</h3>
-            <span class="text-[10px] font-semibold tracking-wide uppercase px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">In Vorbereitung</span>
-          </div>
+          <h3 class="text-lg font-bold text-white mb-2">FinTS / HBCI Live-Banking</h3>
           <p class="text-sm text-slate-400 leading-relaxed">
-            Geplante Direktanbindung an deutsche Banken (Sparkasse, ING, Volksbank, DKB u.v.m.) – nach Abschluss der offiziellen FinTS-Registrierung verfügbar. Aktuell steht der universelle CSV-Import bereit.
+            Direktanbindung an deutsche Banken (Sparkasse, ING, Volksbank, DKB u.v.m.) via FinTS 3.0 mit PIN/TAN (z. B. pushTAN). Umsätze und Salden werden direkt synchronisiert – alternativ steht weiterhin der universelle CSV-Import bereit.
           </p>
         </div>
 
@@ -407,19 +404,19 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
         <div>
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-xs font-semibold text-amber-400 mb-4">
-            <i data-lucide="clock" class="w-3.5 h-3.5"></i> Zukünftiges Feature • Registrierung beantragt
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-xs font-semibold text-emerald-400 mb-4">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Jetzt live & voll funktionsfähig
           </div>
           <h2 class="text-3xl sm:text-4xl font-bold text-white tracking-tight leading-tight">
             Bankabgleich wie bei Profis.<br>
             <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-brand-400">Direkt via FinTS / HBCI Protokoll.</span>
           </h2>
           <p class="mt-4 text-slate-300 text-base leading-relaxed">
-            Viele Finanz-Apps leiten deine sensiblen Bankzugangsdaten über Drittanbieter-Server (Aggregatoren). Bei VauKash wird sich dein eigener Server <strong>direkt</strong> mit dem FinTS-Endpunkt deiner Bank verbinden.
+            Viele Finanz-Apps leiten deine sensiblen Bankzugangsdaten über Drittanbieter-Server (Aggregatoren). Bei VauKash verbindet sich dein eigener Server <strong>direkt</strong> mit dem FinTS-Endpunkt deiner Bank – ohne Mittelsmänner und mit voller Datenkontrolle.
           </p>
 
-          <div class="mt-4 p-3.5 rounded-xl bg-amber-950/30 border border-amber-800/40 text-xs text-amber-200/90 leading-relaxed">
-            <span class="font-semibold text-amber-300">Hinweis zum Status:</span> Die offizielle FinTS-Registrierung bei der Deutschen Kreditwirtschaft (DK) ist beantragt. Sobald die Produkt-ID zugeteilt ist, wird das Live-Banking freigeschaltet. Bis dahin erfolgt der Datenabgleich bequem über den integrierten CSV-Import.
+          <div class="mt-4 p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-800/40 text-xs text-emerald-200/90 leading-relaxed">
+            <span class="font-semibold text-emerald-300">Voll integriert:</span> FinTS 3.0 Abruf mit automatischer Kontenerkennung, Saldenaktualisierung und Unterstützung für moderne TAN-Freigaben (z. B. pushTAN, photoTAN). Für manuelle Nachpflegen steht zusätzlich der universelle CSV-Import bereit.
           </div>
 
           <ul class="mt-6 space-y-4 text-sm text-slate-300">
@@ -561,8 +558,8 @@
             </tr>
             <tr>
               <td class="py-4 px-6 font-medium text-white">FinTS / HBCI Live-Sync</td>
-              <td class="py-4 px-6 text-amber-400 font-semibold flex items-center gap-1.5"><i data-lucide="clock" class="w-4 h-4"></i> In Arbeit (Registrierung läuft)</td>
-              <td class="py-4 px-6 text-emerald-400">Oft nur via Fremd-Aggregator</td>
+              <td class="py-4 px-6 text-emerald-400 font-semibold flex items-center gap-1.5"><i data-lucide="check" class="w-4 h-4"></i> Voll funktionsfähig (FinTS 3.0)</td>
+              <td class="py-4 px-6 text-rose-400">Oft nur via Fremd-Aggregator</td>
               <td class="py-4 px-6 text-rose-400"><i data-lucide="x" class="w-4 h-4 text-rose-500 inline"></i> Manuell</td>
             </tr>
             <tr>

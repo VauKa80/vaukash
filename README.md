@@ -61,10 +61,11 @@ Optimiert für den **Desktop** mit umfangreichen Tabellen und Filtern, aber resp
 * Alle Daten liegen in einer persistenten SQLite-Datei unter `./data/vaukash.db`.
 * 1-Klick-Download der gesamten Datenbank für Backups unter *Einstellungen*.
 
-### 10. 🏦 FinTS / HBCI Online-Banking *(In Vorbereitung)*
-* **Status:** Die offizielle Registrierung bei der Deutschen Kreditwirtschaft (DK) für die Zuteilung der Produkt-ID läuft aktuell.
-* Nach Zuteilung wird der direkte, automatisierte Kontenabgleich via FinTS/PIN/TAN (Sparkasse, Volksbank, ING, DKB etc.) ohne Zwischenhändler freigeschaltet.
-* Aktuell werden Buchungen schnell und zuverlässig über den universellen CSV-Import eingelesen.
+### 10. 🏦 FinTS / HBCI Online-Banking
+* **Status:** Voll funktionsfähig (FinTS 3.0 / PIN & TAN).
+* Direkter, automatisierter Kontenabgleich via FinTS/PIN/TAN (Sparkasse, Volksbank, ING, DKB etc.) ohne Zwischenhändler und ohne Cloud-Aggregatoren.
+* Unterstützt Zwei-Faktor-Authentifizierung (pushTAN, photoTAN etc.), automatische Kontoerkennung und Saldenabgleich.
+* Ergänzend steht weiterhin der universelle CSV-Import für historische Daten oder Spezialformate bereit.
 
 ---
 

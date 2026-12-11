@@ -8998,9 +8998,6 @@ function loadAccountsList() {
       : `<span class="badge bg-amber-50 text-amber-800 border border-amber-300 text-[10px]">Separat (z. B. Kredit)</span>`;
 
     const hasFinTS = Boolean(a.fints_blz && a.fints_user_id);
-    const fintsBadge = hasFinTS
-      ? `<span class="badge bg-blue-50 text-blue-700 border border-blue-200 text-[10px] flex items-center gap-1 cursor-pointer hover:bg-blue-100" onclick="openFinTSSyncModal(${a.id})"><i data-lucide="refresh-cw" class="w-3 h-3"></i> Bank-Sync bereit</span>`
-      : '';
 
     return `
       <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-slate-100/60 transition-colors">
@@ -9017,19 +9014,18 @@ function loadAccountsList() {
               <span class="text-slate-400">Anfangssaldo: <b>${formatCurrency(a.initial_balance)}</b></span>
               <span>-</span>
               ${netWorthBadge}
-              ${fintsBadge}
             </div>
           </div>
         </div>
 
         <div class="flex items-center justify-between w-full sm:w-auto sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200">
-          <div class="text-right">
+          <div class="text-right sm:min-w-[130px]">
             <div class="text-[11px] text-slate-400">Aktueller Stand</div>
             <div class="font-bold text-base ${a.current_balance >= 0 ? 'text-slate-900' : 'text-rose-600'}">
               ${formatCurrency(a.current_balance)}
             </div>
           </div>
-          <div class="flex items-center gap-1">
+          <div class="flex items-center justify-end w-24">
             ${hasFinTS ? `
             <button onclick="openFinTSSyncModal(${a.id})" title="Direkt online synchronisieren" class="p-1.5 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors">
               <i data-lucide="refresh-cw" class="w-4 h-4"></i>
