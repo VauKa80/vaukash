@@ -276,6 +276,18 @@ def init_db_connection(conn):
             FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
             FOREIGN KEY (payee_id) REFERENCES payees(id) ON DELETE SET NULL
         );
+
+        -- Performance Indexes
+        CREATE INDEX IF NOT EXISTS idx_transactions_account_date ON transactions(account_id, date DESC);
+        CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date DESC);
+        CREATE INDEX IF NOT EXISTS idx_transactions_category_date ON transactions(category_id, date);
+        CREATE INDEX IF NOT EXISTS idx_transactions_split_parent ON transactions(split_parent_id);
+        CREATE INDEX IF NOT EXISTS idx_transactions_transfer_tx ON transactions(transfer_tx_id);
+        CREATE INDEX IF NOT EXISTS idx_transactions_payee_id ON transactions(payee_id);
+        CREATE INDEX IF NOT EXISTS idx_tx_labels_label_id ON transaction_labels(label_id);
+        CREATE INDEX IF NOT EXISTS idx_categories_parent ON categories(parent_id);
+        CREATE INDEX IF NOT EXISTS idx_amort_installments_plan ON amortization_installments(plan_id);
+        CREATE INDEX IF NOT EXISTS idx_amort_installments_tx ON amortization_installments(transaction_id);
         """)
 
         # Migration check: ensure import_mapping_json exists in accounts
@@ -303,6 +315,10 @@ def init_db_connection(conn):
         for f_name, f_type in fints_cols:
             if f_name not in acc_columns:
                 cur.execute(f"ALTER TABLE accounts ADD COLUMN {f_name} {f_type}")
+
+        # Security/Consistency: PINs are no longer stored persistently
+        if "fints_pin_enc" in acc_columns:
+            cur.execute("UPDATE accounts SET fints_pin_enc = '' WHERE fints_pin_enc != ''")
 
         # Migration check: ensure parent_id exists in categories
         cur.execute("PRAGMA table_info(categories)")
