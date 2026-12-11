@@ -1062,6 +1062,8 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                 user_id = (body.get("user_id") or "").strip()
                 pin = (body.get("pin") or "").strip()
                 server = (body.get("server") or "").strip()
+                # Bei discover_bank_info grundsätzlich keinen veralteten Cache erzwingen,
+                # um veraltete BPDs/Sessions nach Konfigurations- oder Produkt-ID-Änderungen zu vermeiden.
                 from_data = None
                 account_id = body.get("account_id")
                 if account_id and (not pin or not blz or not server or not user_id):
@@ -1072,15 +1074,8 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                         blz = blz or row["fints_blz"] or ""
                         server = server or row["fints_server"] or ""
                         user_id = user_id or row["fints_user_id"] or ""
-                        from_data = row["fints_data"]
                         if not pin and row["fints_pin_enc"]:
                             pin = decrypt_pin(row["fints_pin_enc"])
-                elif account_id:
-                    cur = conn.cursor()
-                    cur.execute("SELECT fints_data FROM accounts WHERE id = ?", (int(account_id),))
-                    row = cur.fetchone()
-                    if row:
-                        from_data = row["fints_data"]
                 if not blz or not user_id or not pin or not server:
                     return self.send_error_json("BLZ, Server, Benutzerkennung und PIN erforderlich")
                 res = discover_bank_info(blz, user_id, pin, server, from_data=from_data)

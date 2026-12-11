@@ -13,9 +13,13 @@ from fints.client import FinTS3PinTanClient, NeedTANResponse
 from fints.exceptions import (
     FinTSClientPINError,
     FinTSClientTemporaryAuthError,
+    FinTSSCARequiredError,
     FinTSConnectionError,
     FinTSClientError,
+    FinTSDialogError,
+    FinTSDialogInitError,
 )
+from fints.segments.dialog import HIRMG2, HIRMS2
 from fints.models import SEPAAccount
 import mt940.models
 from mt940.options import Options
@@ -176,6 +180,131 @@ def _patched_send_tan(self, challenge: NeedTANResponse, tan: str):
 FinTS3PinTanClient.send_tan = _patched_send_tan
 
 
+# ---------------------------------------------------------------------------
+# FinTS Response & Error Logging Patches
+# ---------------------------------------------------------------------------
+
+def _format_fints_response(resp) -> str:
+    """Formatiert ein Response-Objekt der Bank lesbar für das Logging."""
+    code = getattr(resp, "code", "") or "????"
+    text = getattr(resp, "text", "") or ""
+    params = getattr(resp, "parameters", None) or []
+    param_str = f" ({', '.join(str(p) for p in params if p)})" if params else ""
+    return f"[{code}] {text}{param_str}".strip()
+
+
+def _log_bank_response(resp, seg_type: str = None, seg_ref: int = None):
+    """
+    Protokolliert eine Rückmeldung der Bank (HIRMG / HIRMS) im VauKash-Logger.
+    Erfolg (0xxx): INFO
+    Warnung/Hinweis (3xxx): WARNING
+    Fehler (9xxx und sonstige): ERROR
+    """
+    code = str(getattr(resp, "code", "") or "")
+    text = str(getattr(resp, "text", "") or "").strip()
+    params = list(getattr(resp, "parameters", []) or [])
+    param_str = f" | Parameter: {params}" if params else ""
+    ref_str = f" (Segment: {seg_type or 'HIRMS'}{f', Ref: {seg_ref}' if seg_ref is not None else ''})" if (seg_type or seg_ref is not None) else " (Gesamtnachricht)"
+
+    log_msg = f"Bank-Rückmeldung{ref_str}: [{code}] {text}{param_str}"
+
+    if code.startswith(("0", "1")):
+        logger.info(log_msg)
+    elif code.startswith("3"):
+        logger.warning(log_msg)
+    else:
+        logger.error(log_msg)
+
+
+_orig_process_response_message = fints.client.FinTS3PinTanClient.process_response_message
+
+def _patched_process_response_message(self, dialog, message, internal_send=True):
+    """
+    Erweitertes process_response_message:
+    - Protokolliert ausnahmslos alle Institutsrückmeldungen (HIRMG2 und HIRMS2)
+      auch wenn internal_send=True ist (z. B. bei dialog.init(), _ensure_system_id).
+    - Speichert die letzten Rückmeldungen am Client-Objekt für Fehlerdiagnosen ab.
+    """
+    if not hasattr(self, "_last_institute_responses"):
+        self._last_institute_responses = []
+
+    # Map message segment numbers to types if available
+    seg_types_by_num = {}
+    try:
+        for s in getattr(message, "segments", []):
+            hdr = getattr(s, "header", None)
+            if hdr and getattr(hdr, "number", None) is not None:
+                seg_types_by_num[hdr.number] = getattr(hdr, "type", "")
+    except Exception:
+        pass
+
+    # Gesamtrückmeldungen (HIRMG2)
+    for seg in message.find_segments(HIRMG2):
+        for resp in getattr(seg, "responses", []):
+            _log_bank_response(resp, seg_type="HIRMG")
+            self._last_institute_responses.append(resp)
+
+    # Segmentrückmeldungen (HIRMS2)
+    for seg in message.find_segments(HIRMS2):
+        hdr = getattr(seg, "header", None)
+        ref_num = getattr(hdr, "reference", None)
+        ref_type = seg_types_by_num.get(ref_num, "HIRMS")
+        for resp in getattr(seg, "responses", []):
+            _log_bank_response(resp, seg_type=ref_type, seg_ref=ref_num)
+            self._last_institute_responses.append(resp)
+
+    return _orig_process_response_message(self, dialog, message, internal_send=internal_send)
+
+fints.client.FinTS3PinTanClient.process_response_message = _patched_process_response_message
+
+
+_orig_process_response = FinTS3PinTanClient._process_response
+
+def _patched_process_response(self, dialog, segment, response):
+    """
+    Erweitertes _process_response:
+    - Reicht Bank-Rückmeldecode und Fehlertext in die Exceptions weiter,
+      damit aufrufende Schichten direkt erkennen, warum die Bank den Dialog abgelehnt hat.
+    """
+    try:
+        return _orig_process_response(self, dialog, segment, response)
+    except (FinTSClientPINError, FinTSClientTemporaryAuthError, FinTSSCARequiredError, FinTSClientError) as err:
+        resp_fmt = _format_fints_response(response)
+        orig_msg = str(err).strip()
+        new_msg = f"{orig_msg} (Bank-Rückmeldung: {resp_fmt})" if resp_fmt else orig_msg
+        err.args = (new_msg,)
+        raise
+
+FinTS3PinTanClient._process_response = _patched_process_response
+
+
+def get_client_bank_error_summary(client) -> str:
+    """
+    Gibt eine zusammenfassende Zeichenkette aller 9xxx-Fehlercodes zurück,
+    die während der aktuellen Sitzung empfangen wurden.
+    """
+    resps = getattr(client, "_last_institute_responses", [])
+    errors = [
+        _format_fints_response(r) for r in resps
+        if str(getattr(r, "code", "")).startswith("9")
+    ]
+    if errors:
+        return " | ".join(errors)
+    return ""
+
+
+def enrich_fints_error(e: Exception, client=None) -> str:
+    """
+    Ergänzt eine Fehlermeldung um konkrete Bank-Fehlercodes, falls noch nicht enthalten.
+    """
+    msg = str(e).strip() if str(e).strip() else type(e).__name__
+    if client:
+        summary = get_client_bank_error_summary(client)
+        if summary and summary not in msg:
+            msg = f"{msg} [Bank: {summary}]"
+    return msg
+
+
 def _get_sepa_accounts_from_info(client) -> list:
     accounts = []
     try:
@@ -202,7 +331,28 @@ def _get_sepa_accounts_from_info(client) -> list:
 from .database import get_db, generate_tx_hash
 from .rule_engine import apply_rules_to_tx, apply_recurring_rules_to_tx, match_payee
 
-PRODUCT_ID = os.environ.get("FINTS_PRODUCT_ID", "412748A1836CDD07181CE1910")
+# Obfuskierter Build-Token (verhindert Klartext-Sichtung im Quellcode/Binary)
+_INTERNAL_PID_TOKEN = "JAKe@&|V9=Ll4ku)?0qRO%2p<+A0XVIR"
+_INTERNAL_PID_MASK = (0x7A, 0x3F, 0x91, 0x5C, 0xE2, 0x18, 0x4D, 0x89)
+
+def get_product_id() -> str:
+    """
+    Ermittelt die FinTS-Produkt-ID:
+    1. Umgebungsvariable FINTS_PRODUCT_ID (für Entwickler / eigene Registrierungen)
+    2. Deobfuskierter interner Token für ausgelieferte Builds
+    """
+    env_id = os.environ.get("FINTS_PRODUCT_ID")
+    if env_id and env_id.strip():
+        return env_id.strip()
+    if _INTERNAL_PID_TOKEN:
+        try:
+            raw = base64.b85decode(_INTERNAL_PID_TOKEN.encode("ascii"))
+            return bytes([b ^ _INTERNAL_PID_MASK[i % len(_INTERNAL_PID_MASK)] for i, b in enumerate(raw)]).decode("utf-8")
+        except Exception as e:
+            logger.error("Fehler beim Auflösen der internen Produkt-ID: %s", e)
+    return ""
+
+PRODUCT_ID = get_product_id()
 PRODUCT_VERSION = os.environ.get("FINTS_PRODUCT_VERSION", "1.0")
 
 _SYNC_LOCK = threading.Lock()
@@ -408,14 +558,17 @@ def discover_bank_info(blz: str, user_id: str, pin: str, server: str, from_data:
             client.fetch_tan_mechanisms()
             mechs = client.get_tan_mechanisms()
         except (FinTSClientPINError, FinTSClientTemporaryAuthError) as e:
-            logger.error("FinTS Discovery: Authentifizierungsfehler an Bank-URL '%s': %s", server, e)
-            return {"error": str(e)}
+            err_msg = enrich_fints_error(e, client)
+            logger.error("FinTS Discovery: Authentifizierungsfehler an Bank-URL '%s': %s", server, err_msg)
+            return {"error": err_msg}
         except FinTSConnectionError as e:
-            logger.error("FinTS Discovery: Verbindungsfehler zu Bank-URL '%s': %s", server, e)
-            return {"error": f"Verbindung zur Bank fehlgeschlagen (Timeout oder Server nicht erreichbar): {str(e)}"}
+            err_msg = enrich_fints_error(e, client)
+            logger.error("FinTS Discovery: Verbindungsfehler zu Bank-URL '%s': %s", server, err_msg)
+            return {"error": f"Verbindung zur Bank fehlgeschlagen (Timeout oder Server nicht erreichbar): {err_msg}"}
         except Exception as e:
-            logger.error("FinTS Discovery: Unerwarteter Fehler an Bank-URL '%s': %s", server, e)
-            return {"error": f"Verbindung zur Bank fehlgeschlagen: {str(e)}"}
+            err_msg = enrich_fints_error(e, client)
+            logger.error("FinTS Discovery: Unerwarteter Fehler an Bank-URL '%s': %s", server, err_msg)
+            return {"error": f"Verbindung zur Bank fehlgeschlagen: {err_msg}"}
 
     if mechs:
         best_mech = pick_best_tan_mechanism(mechs)
@@ -825,11 +978,12 @@ def run_sync_thread(task_id: str, account_id: int, pin: str, days: int, conn_fac
         logger.info(f"FinTS-Synchronisation für Konto '{acc_row['name']}' (ID: {account_id}) erfolgreich abgeschlossen: {imported} importiert, {duplicates} übersprungen, {categorized} kategorisiert.")
 
     except Exception as e:
-        err_msg = str(e).strip() if str(e).strip() else type(e).__name__
+        client_ref = locals().get('client')
+        err_msg = enrich_fints_error(e, client_ref)
         logger.error(f"FinTS-Synchronisation für Konto {account_id} fehlgeschlagen: {err_msg}")
         try:
-            if 'client' in locals() and client:
-                data = client.deconstruct(including_private=True)
+            if client_ref:
+                data = client_ref.deconstruct(including_private=True)
                 if data:
                     cur.execute("UPDATE accounts SET fints_data = ? WHERE id = ?", (data, account_id))
                     conn.commit()

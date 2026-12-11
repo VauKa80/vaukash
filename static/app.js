@@ -565,6 +565,7 @@ function onGlobalFilterChange() {
   if (state.currentView === 'dashboard') loadDashboard();
   if (state.currentView === 'transactions') loadTransactions(1);
   if (state.currentView === 'stats') loadStatsView();
+  if (state.currentView === 'unterhalt') loadUnterhaltView();
   if (state.currentView === 'amortization') loadAmortizationPlans();
 }
 
@@ -1982,12 +1983,53 @@ function renderMonthlyChart(monthly) {
     });
   }
 
+  const todayHighlightPlugin = {
+    id: 'todayHighlight',
+    beforeDraw: (chart) => {
+      if (!isDaily || todayIdx === null || todayIdx === undefined) return;
+      const { ctx: c, chartArea, scales } = chart;
+      const xScale = scales.x;
+      const yScale = scales.y;
+      if (!chartArea || !xScale || !yScale) return;
+
+      const count = chart.data.labels ? chart.data.labels.length : 0;
+      if (todayIdx < 0 || todayIdx >= count) return;
+
+      let left, right;
+      if (typeof xScale.getPixelForValue === 'function') {
+        const center = xScale.getPixelForValue(todayIdx);
+        let bandWidth = 0;
+        if (count > 1) {
+          bandWidth = Math.abs(xScale.getPixelForValue(1) - xScale.getPixelForValue(0));
+        } else {
+          bandWidth = chartArea.width;
+        }
+        left = Math.max(chartArea.left, center - bandWidth / 2);
+        right = Math.min(chartArea.right, center + bandWidth / 2);
+      } else {
+        return;
+      }
+
+      c.save();
+      // Hintergrundfläche für den heutigen Tag
+      c.fillStyle = 'rgba(99, 102, 241, 0.09)';
+      c.fillRect(left, chartArea.top, right - left, chartArea.bottom - chartArea.top);
+
+      // Sanfte Umrandung der heutigen Tagesspalte
+      c.strokeStyle = 'rgba(99, 102, 241, 0.25)';
+      c.lineWidth = 1;
+      c.strokeRect(left, chartArea.top, right - left, chartArea.bottom - chartArea.top);
+      c.restore();
+    }
+  };
+
   state.charts.monthly = new Chart(ctx, {
     type: 'bar',
     data: {
       labels: labels,
       datasets: datasets
     },
+    plugins: [todayHighlightPlugin],
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -2042,11 +2084,12 @@ function renderMonthlyChart(monthly) {
         x: {
           stacked: true,
           grid: {
-            display: isDaily && todayIdx !== null && todayIdx !== undefined,
-            color: (ctx) => (todayIdx !== null && ctx.index === todayIdx) ? 'rgba(99, 102, 241, 0.4)' : 'transparent',
-            lineWidth: (ctx) => (todayIdx !== null && ctx.index === todayIdx) ? 2 : 0
+            display: false
           },
-          ticks: { font: { size: 10 } }
+          ticks: {
+            font: { size: 10 },
+            color: (ctx) => (isDaily && todayIdx !== null && ctx.index === todayIdx) ? '#4f46e5' : '#64748b'
+          }
         }
       }
     }
@@ -2933,7 +2976,14 @@ function drilldownCashflowCell(catId, subId, monthStr, isDirect) {
   const cfData = state.categoryCashflow.data;
   const parentCat = cfData?.categories?.find(c => String(c.id) === String(catId));
 
-  if (isDirect) {
+  const isUncategorized = catId === 0 || catId === '0' || catId === 'none' || catId === null || catId === undefined || catId === 'null';
+
+  if (isUncategorized) {
+    params.category_id_exact = 'none';
+    displayName = 'Ohne Kategorie';
+    catColor = '#94a3b8';
+    catIcon = 'help-circle';
+  } else if (isDirect) {
     params.category_id_exact = String(catId);
     displayName = `${parentCat?.name || 'Kategorie'} (Direkt)`;
     catColor = parentCat?.color || '#6366f1';
@@ -4358,6 +4408,10 @@ async function loadBudgetsView() {
       if (!isIncome) {
         if (pct >= 100) barColor = 'bg-rose-500';
         else if (pct >= 80) barColor = 'bg-amber-500';
+      } else {
+        if (pct >= 100) barColor = 'bg-emerald-500';
+        else if (pct >= 50) barColor = 'bg-cyan-500';
+        else barColor = 'bg-amber-500';
       }
 
       const labelAction = isIncome ? 'Eingenommen' : 'Ausgegeben';
@@ -4424,8 +4478,12 @@ async function loadBudgetsView() {
 
               <div class="flex items-center gap-2">
                 <div class="text-right">
-                  <div class="font-extrabold text-sm md:text-base ${isIncome ? 'text-emerald-600' : (p.remaining >= 0 ? 'text-emerald-600' : 'text-rose-600')}">
-                    ${isIncome ? 'Erreicht: ' : (p.remaining >= 0 ? 'Verbleibend: ' : 'Überzogen: ')}${formatCurrency(Math.abs(p.remaining))}
+                  <div class="font-extrabold text-sm md:text-base ${isIncome ? (p.remaining >= 0 ? 'text-emerald-600' : 'text-amber-600') : (p.remaining >= 0 ? 'text-emerald-600' : 'text-rose-600')}">
+                    ${isIncome
+                      ? (p.remaining >= 0
+                          ? (p.remaining === 0 ? 'Ziel erreicht: 0,00 €' : `Überschuss: +${formatCurrency(p.remaining)}`)
+                          : `Fehlen: -${formatCurrency(Math.abs(p.remaining))}`)
+                      : (p.remaining >= 0 ? 'Verbleibend: ' : 'Überzogen: ') + formatCurrency(Math.abs(p.remaining))}
                   </div>
                   <div class="text-[11px] text-slate-400 font-semibold">${pct}% ${isIncome ? 'erreicht' : 'verbraucht'}</div>
                 </div>
@@ -4454,6 +4512,10 @@ async function loadBudgetsView() {
                 if (!sIsIncome) {
                   if (sPct >= 100) sBarColor = 'bg-rose-500';
                   else if (sPct >= 80) sBarColor = 'bg-amber-500';
+                } else {
+                  if (sPct >= 100) sBarColor = 'bg-emerald-500';
+                  else if (sPct >= 50) sBarColor = 'bg-cyan-500';
+                  else sBarColor = 'bg-amber-500';
                 }
 
                 const sIsRollover = !!s.rollover_enabled;
@@ -4491,8 +4553,8 @@ async function loadBudgetsView() {
                         <span class="text-slate-600">
                           <b>${formatCurrency(s.spent)}</b> / <b>${formatCurrency(sEffectiveTarget)}</b>${sCarryoverInfo}
                         </span>
-                        <span class="font-bold ${sIsIncome ? 'text-emerald-600' : (s.remaining >= 0 ? 'text-emerald-600' : 'text-rose-600')} w-24 text-right">
-                          ${s.remaining >= 0 ? '+' : ''}${formatCurrency(s.remaining)}
+                        <span class="font-bold ${sIsIncome ? (s.remaining >= 0 ? 'text-emerald-600' : 'text-amber-600') : (s.remaining >= 0 ? 'text-emerald-600' : 'text-rose-600')} w-24 text-right" title="${sIsIncome ? (s.remaining >= 0 ? 'Überschuss' : 'Fehlt zum Ziel') : (s.remaining >= 0 ? 'Verbleibend' : 'Überzogen')}">
+                          ${s.remaining > 0 ? '+' : ''}${formatCurrency(s.remaining)}
                         </span>
                         <button onclick="openBudgetSuggestionModal(${s.category_id})" title="Budget-Vorschlag aus Buchungen der Vergangenheit berechnen" class="p-1 text-slate-400 hover:text-brand-600 rounded hover:bg-slate-100 transition-colors">
                           <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
@@ -5324,12 +5386,6 @@ function renderReportCategoryChips() {
 }
 
 async function loadUnterhaltView() {
-  if (!state.unterhaltDate) {
-    const d = new Date();
-    d.setDate(1);
-    state.unterhaltDate = d;
-  }
-
   if (state.unterhaltLabelIds === null || state.unterhaltLabelIds === undefined) {
     const saved = getSavedUnterhaltLabelIds();
     state.unterhaltLabelIds = saved !== null ? saved : [];
@@ -5343,18 +5399,8 @@ async function loadUnterhaltView() {
   renderReportCategoryChips();
   renderReportPresetSelect();
 
-  const year = state.unterhaltDate.getFullYear();
-  const month = state.unterhaltDate.getMonth();
-  const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-
-  const monthDisp = document.getElementById('unterhalt-month-display');
-  if (monthDisp) {
-    monthDisp.textContent = `${monthNames[month]} ${year}`;
-  }
-
-  const startDate = `${year}-${String(month + 1).padStart(2, '0')}-01`;
-  const lastDay = new Date(year, month + 1, 0).getDate();
-  const endDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  const startDate = state.filters.start_date || '';
+  const endDate = state.filters.end_date || '';
 
   const labelSummaryEl = document.getElementById('unterhalt-labels-summary');
   if (labelSummaryEl) {
@@ -5375,8 +5421,8 @@ async function loadUnterhaltView() {
 
   try {
     const params = new URLSearchParams();
-    params.set('start_date', startDate);
-    params.set('end_date', endDate);
+    if (startDate) params.set('start_date', startDate);
+    if (endDate) params.set('end_date', endDate);
     if (state.unterhaltLabelIds && state.unterhaltLabelIds.length > 0) {
       params.set('label_ids', state.unterhaltLabelIds.join(','));
     }
@@ -5390,6 +5436,20 @@ async function loadUnterhaltView() {
   } catch (err) {
     console.error('Fehler beim Laden der Berichtsdaten:', err);
   }
+}
+
+function getReportDateRangeString() {
+  const start = state.filters.start_date;
+  const end = state.filters.end_date;
+  if (start && end) {
+    if (start === end) return formatDate(start);
+    return `${formatDate(start)} - ${formatDate(end)}`;
+  } else if (start) {
+    return `ab ${formatDate(start)}`;
+  } else if (end) {
+    return `bis ${formatDate(end)}`;
+  }
+  return 'Gesamter Zeitraum';
 }
 
 function renderUnterhaltTable(data, noFilters = false) {
@@ -5414,14 +5474,12 @@ function renderUnterhaltTable(data, noFilters = false) {
   if (catCountEl) catCountEl.textContent = `${categories.length} Kategorie${categories.length === 1 ? '' : 'n'}`;
 
   if (categories.length === 0) {
-    const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-    const curMonthName = state.unterhaltDate ? monthNames[state.unterhaltDate.getMonth()] : '';
-    const curYear = state.unterhaltDate ? state.unterhaltDate.getFullYear() : '';
+    const periodText = getReportDateRangeString();
 
     if (emptyState) {
       emptyState.classList.remove('hidden');
       if (emptyTitle) emptyTitle.textContent = 'Keine Buchungen gefunden';
-      if (emptyDesc) emptyDesc.textContent = `Für ${curMonthName} ${curYear} wurden keine passenden Buchungen gefunden.`;
+      if (emptyDesc) emptyDesc.textContent = `Für den Zeitraum ${periodText} wurden keine passenden Buchungen gefunden.`;
     }
     if (tbody) tbody.innerHTML = '';
     if (tfoot) tfoot.innerHTML = '';
@@ -5559,25 +5617,35 @@ function toggleAllUnterhaltDetails() {
 }
 
 function getReportFileBaseName(year, month) {
-  const monthStr = `${year}_${String(month + 1).padStart(2, '0')}`;
+  let periodStr = '';
+  if (state.filters.start_date && state.filters.end_date) {
+    periodStr = `${state.filters.start_date}_bis_${state.filters.end_date}`;
+  } else if (state.filters.start_date) {
+    periodStr = `ab_${state.filters.start_date}`;
+  } else if (state.filters.end_date) {
+    periodStr = `bis_${state.filters.end_date}`;
+  } else if (year !== undefined && month !== undefined) {
+    periodStr = `${year}_${String(month + 1).padStart(2, '0')}`;
+  } else {
+    periodStr = 'gesamt';
+  }
+
   const presetName = state.activeReportPresetName ? state.activeReportPresetName.trim() : '';
   if (presetName) {
     const sanitizedPreset = presetName.replace(/[/\\?%*:|"<>]/g, '_').trim();
-    return `${sanitizedPreset}_${monthStr}`;
+    return `${sanitizedPreset}_${periodStr}`;
   }
-  return `Bericht_${monthStr}`;
+  return `Bericht_${periodStr}`;
 }
 
 function exportUnterhaltCSV() {
   if (!window._unterhaltData || !window._unterhaltData.transactions || window._unterhaltData.transactions.length === 0) {
-    alert('Keine Buchungsdaten für den ausgewählten Monat vorhanden.');
+    alert('Keine Buchungsdaten für den ausgewählten Zeitraum vorhanden.');
     return;
   }
 
   const data = window._unterhaltData;
-  const year = state.unterhaltDate.getFullYear();
-  const month = state.unterhaltDate.getMonth();
-  const filename = `${getReportFileBaseName(year, month)}.csv`;
+  const filename = `${getReportFileBaseName()}.csv`;
 
   const headers = ['Datum', 'Kategorie', 'Hauptkategorie', 'Empfänger', 'Verwendungszweck', 'Konto', 'Labels', 'Betrag'];
   const rows = data.transactions.map(t => [
@@ -5617,16 +5685,12 @@ function exportUnterhaltCSV() {
 
 async function exportUnterhaltPDF() {
   if (!window._unterhaltData || !window._unterhaltData.categories || window._unterhaltData.categories.length === 0) {
-    alert('Keine Buchungsdaten für den ausgewählten Monat vorhanden.');
+    alert('Keine Buchungsdaten für den ausgewählten Zeitraum vorhanden.');
     return;
   }
 
   const data = window._unterhaltData;
-  const monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-  const year = state.unterhaltDate.getFullYear();
-  const month = state.unterhaltDate.getMonth();
-  const monthName = monthNames[month];
-  const monthYearStr = `${monthName} ${year}`;
+  const periodText = getReportDateRangeString();
 
   const activeLabelNames = (state.unterhaltLabelIds || [])
     .map(id => state.labels.find(l => l.id === id)?.name)
@@ -5664,7 +5728,7 @@ async function exportUnterhaltPDF() {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(darkText[0], darkText[1], darkText[2]);
-  doc.text(`Monat: ${monthYearStr}`, 14, 28);
+  doc.text(`Zeitraum: ${periodText}`, 14, 28);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
@@ -5799,7 +5863,7 @@ async function exportUnterhaltPDF() {
         doc.setFontSize(8);
         doc.setTextColor(148, 163, 184);
         doc.text(
-          `VauKash | ${reportTitle} ${monthYearStr} | Seite ${pageData.pageNumber}`,
+          `VauKash | ${reportTitle} ${periodText} | Seite ${pageData.pageNumber}`,
           doc.internal.pageSize.width / 2,
           doc.internal.pageSize.height - 8,
           { align: 'center' }
@@ -5808,7 +5872,7 @@ async function exportUnterhaltPDF() {
     });
   }
 
-  const filename = `${getReportFileBaseName(year, month)}.pdf`;
+  const filename = `${getReportFileBaseName()}.pdf`;
   doc.save(filename);
 }
 

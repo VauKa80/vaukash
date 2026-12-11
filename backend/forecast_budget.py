@@ -260,7 +260,12 @@ def get_budget_report(conn, start_date=None, end_date=None):
         effective_carryover = round(effective_carryover, 2)
         available_budget = round(effective_budget + effective_carryover, 2)
         
-        remaining = round(available_budget - actual_amount, 2)
+        if c_type == 'income':
+            # For income categories, remaining is positive when income exceeds target (surplus)
+            # and negative when target is not yet met (missing income)
+            remaining = round(actual_amount - available_budget, 2)
+        else:
+            remaining = round(available_budget - actual_amount, 2)
 
         # Percentage calculation: compared to available_budget if rollover, else effective_budget
         base_budget = available_budget if rollover_active_flag and available_budget > 0 else effective_budget
