@@ -44,8 +44,6 @@ from .rule_engine import (
 from .importer import preview_csv, execute_import
 from .stats import get_dashboard_stats, get_month_course_forecast, get_settlement_calculation, get_unterhalt_data, get_day_details, get_net_worth_trend, get_category_cashflow
 from .fints_service import (
-    encrypt_pin,
-    decrypt_pin,
     discover_bank_info,
     start_sync_task,
     get_sync_status,
@@ -237,7 +235,6 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                         "fints_blz": r["fints_blz"] or "",
                         "fints_server": r["fints_server"] or "",
                         "fints_user_id": r["fints_user_id"] or "",
-                        "fints_has_pin": bool(r["fints_pin_enc"]),
                         "fints_iban": r["fints_iban"] or "",
                         "fints_secfunc": r["fints_secfunc"] or "",
                         "fints_tan_medium": r["fints_tan_medium"] or "",
@@ -402,6 +399,24 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                         d["label_ids"] = []
                     saved_filters.append(d)
                 return self.send_json(saved_filters)
+
+            # Report Presets
+            if path == "/api/report-presets":
+                cur = conn.cursor()
+                cur.execute("SELECT * FROM report_presets ORDER BY name ASC")
+                report_presets = []
+                for r in cur.fetchall():
+                    d = dict(r)
+                    try:
+                        d["category_ids"] = json.loads(r["category_ids_json"] or "[]")
+                    except Exception:
+                        d["category_ids"] = []
+                    try:
+                        d["label_ids"] = json.loads(r["label_ids_json"] or "[]")
+                    except Exception:
+                        d["label_ids"] = []
+                    report_presets.append(d)
+                return self.send_json(report_presets)
 
             # Budgets API
             if path == "/api/budgets":
@@ -1029,14 +1044,13 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                 if not name:
                     return self.send_error_json("Kontoname erforderlich")
                 include_net_worth = 1 if body.get("include_in_net_worth", True) else 0
-                fints_pin_enc = encrypt_pin(body.get("fints_pin")) if body.get("fints_pin") else ""
                 cur = conn.cursor()
                 cur.execute("""
                     INSERT INTO accounts (
                         name, account_type, initial_balance, currency, color, icon, include_in_net_worth,
-                        fints_blz, fints_server, fints_user_id, fints_pin_enc, fints_iban, fints_tan_medium, fints_secfunc
+                        fints_blz, fints_server, fints_user_id, fints_iban, fints_tan_medium, fints_secfunc
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     name,
                     body.get("account_type", "checking"),
@@ -1048,7 +1062,6 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                     (body.get("fints_blz") or "").strip(),
                     (body.get("fints_server") or "").strip(),
                     (body.get("fints_user_id") or "").strip(),
-                    fints_pin_enc,
                     (body.get("fints_iban") or "").strip(),
                     (body.get("fints_tan_medium") or "").strip(),
                     (body.get("fints_secfunc") or "").strip()
@@ -1074,10 +1087,10 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                         blz = blz or row["fints_blz"] or ""
                         server = server or row["fints_server"] or ""
                         user_id = user_id or row["fints_user_id"] or ""
-                        if not pin and row["fints_pin_enc"]:
-                            pin = decrypt_pin(row["fints_pin_enc"])
-                if not blz or not user_id or not pin or not server:
-                    return self.send_error_json("BLZ, Server, Benutzerkennung und PIN erforderlich")
+                if not blz or not user_id or not server:
+                    return self.send_error_json("BLZ, Server und Benutzerkennung erforderlich")
+                if not pin:
+                    return self.send_error_json("Bitte gib deine Banking-PIN für die Verbindungsprüfung ein.")
                 res = discover_bank_info(blz, user_id, pin, server, from_data=from_data)
                 if "error" in res:
                     return self.send_error_json(res["error"])
@@ -1099,9 +1112,10 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                 account_id = body.get("account_id")
                 if not account_id:
                     return self.send_error_json("account_id erforderlich")
-                pin = body.get("pin")
+                pin = (body.get("pin") or "").strip()
+                if not pin:
+                    return self.send_error_json("Bitte gib deine Banking-PIN für die Synchronisation ein.")
                 days = body.get("days", 90)
-                save_pin = bool(body.get("save_pin", False))
                 try:
                     logger.info("FinTS: Starte Synchronisation für Konto ID %s (Zeitraum: %s Tage)", account_id, days)
                     u_id = user["id"]
@@ -1110,7 +1124,6 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                         int(account_id),
                         pin=pin,
                         days=days,
-                        save_pin=save_pin,
                         conn_factory=lambda: get_user_db_connection(u_id, u_key),
                         on_finish=lambda: persist_user_db(u_id, u_key)
                     )
@@ -1731,6 +1744,36 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                 conn.commit()
                 return self.send_json({"id": cur.lastrowid, "message": "Filter gespeichert"})
 
+            # Report Presets
+            if path == "/api/report-presets":
+                name = (body.get("name") or "").strip()
+                if not name:
+                    return self.send_error_json("Name ist erforderlich", 400)
+                
+                label_ids = body.get("label_ids", [])
+                category_ids = body.get("category_ids", [])
+                
+                cur = conn.cursor()
+                cur.execute("""
+                    INSERT INTO report_presets (name, label_ids_json, category_ids_json)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(name) DO UPDATE SET
+                        label_ids_json = excluded.label_ids_json,
+                        category_ids_json = excluded.category_ids_json
+                """, (
+                    name,
+                    json.dumps(label_ids),
+                    json.dumps(category_ids)
+                ))
+                conn.commit()
+                preset_id = cur.lastrowid
+                if not preset_id:
+                    cur.execute("SELECT id FROM report_presets WHERE name = ?", (name,))
+                    row = cur.fetchone()
+                    if row:
+                        preset_id = row["id"]
+                return self.send_json({"id": preset_id, "name": name, "label_ids": label_ids, "category_ids": category_ids, "message": "Berichts-Preset gespeichert"})
+
             # Budgets
             if path == "/api/budgets":
                 cur = conn.cursor()
@@ -2284,11 +2327,6 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                 if "fints_tan_medium" in body:
                     fints_updates.append("fints_tan_medium = ?")
                     fints_vals.append(body.get("fints_tan_medium", "").strip())
-                if body.get("clear_pin"):
-                    fints_updates.append("fints_pin_enc = ''")
-                elif body.get("fints_pin"):
-                    fints_updates.append("fints_pin_enc = ?")
-                    fints_vals.append(encrypt_pin(body.get("fints_pin")))
 
                 # Invalidate cached fints_data if core connection parameters changed
                 if old_acc:
@@ -2640,6 +2678,12 @@ class FinanceAPIHandler(SimpleHTTPRequestHandler):
                 conn.execute("DELETE FROM saved_filters WHERE id = ?", (filter_id,))
                 conn.commit()
                 return self.send_json({"message": "Filter gelöscht"})
+
+            if path.startswith("/api/report-presets/"):
+                preset_id = int(path.split("/")[-1])
+                conn.execute("DELETE FROM report_presets WHERE id = ?", (preset_id,))
+                conn.commit()
+                return self.send_json({"message": "Berichts-Preset gelöscht"})
 
             self.send_error_json("Endpunkt nicht gefunden", 404)
         except Exception as e:

@@ -316,6 +316,7 @@ async function loadMetadata() {
       fetch('/api/labels').then(r => r.json()),
       fetch('/api/import/profiles').then(r => r.json()),
       fetch('/api/filters').then(r => r.json()).catch(() => []),
+      fetch('/api/report-presets').then(r => r.json()).catch(() => []),
       fetch('/api/recurring-rules').then(r => r.json()).catch(() => []),
       fetch('/api/payees').then(r => r.json()).catch(() => [])
     ]);
@@ -329,7 +330,7 @@ async function loadMetadata() {
     }
     state.importProfiles = profRes;
     state.savedFilters = filRes || [];
-    state.recurringRules = recRes || [];
+    state.reportPresets = repPresetRes || [];
     state.payees = payeeRes || [];
 
     populateFilterDropdowns();
@@ -5035,6 +5036,60 @@ function saveReportPresetsToStorage(presets) {
   }
 }
 
+async function syncLocalReportPresetsToBackend() {
+  try {
+    const raw = localStorage.getItem(REPORT_PRESETS_STORAGE_KEY);
+    if (!raw) return;
+    const localPresets = JSON.parse(raw);
+    if (!Array.isArray(localPresets) || localPresets.length === 0) return;
+
+    for (const p of localPresets) {
+      if (p && p.name) {
+        const exists = (state.reportPresets || []).some(
+          existing => existing.name.toLowerCase() === p.name.trim().toLowerCase()
+        );
+        if (!exists) {
+          await fetch('/api/report-presets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: p.name.trim(),
+              label_ids: Array.isArray(p.label_ids) ? p.label_ids : [],
+              category_ids: Array.isArray(p.category_ids) ? p.category_ids : []
+            })
+          });
+        }
+      }
+    }
+    // Refresh presets from backend
+    const updated = await fetch('/api/report-presets').then(r => r.json());
+    if (Array.isArray(updated)) {
+      state.reportPresets = updated;
+      saveReportPresetsToStorage(updated);
+      renderReportPresetSelect();
+    }
+  } catch (e) {
+    console.warn('Fehler bei automatischer Migration der lokalen Report-Presets:', e);
+  }
+}
+
+async function getReportPresetsFromApi() {
+  try {
+    const res = await fetch('/api/report-presets');
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        state.reportPresets = data;
+        saveReportPresetsToStorage(data);
+        return data;
+      }
+    }
+  } catch (e) {
+    console.warn('Fehler beim Laden der Report-Presets von der API:', e);
+  }
+  return getSavedReportPresets();
+}
+
 function renderReportPresetSelect() {
   const select = document.getElementById('report-preset-select');
   const deleteBtn = document.getElementById('btn-report-delete-preset');
@@ -5078,43 +5133,66 @@ function onReportPresetSelected(presetId) {
   loadUnterhaltView();
 }
 
-function saveReportPresetPrompt() {
+async function saveReportPresetPrompt() {
   const defaultName = state.activeReportPresetName || '';
   const name = prompt('Bitte einen Namen für das Filter-Preset eingeben:', defaultName);
   if (!name || !name.trim()) return;
 
   const cleanName = name.trim();
-  let presets = getSavedReportPresets();
-  const existingIndex = presets.findIndex(p => p.name.toLowerCase() === cleanName.toLowerCase());
+  const labelIds = state.unterhaltLabelIds ? [...state.unterhaltLabelIds] : [];
+  const categoryIds = state.reportCategoryIds ? [...state.reportCategoryIds] : [];
 
-  const presetObj = {
-    id: existingIndex >= 0 ? presets[existingIndex].id : 'preset_' + Date.now(),
-    name: cleanName,
-    label_ids: state.unterhaltLabelIds ? [...state.unterhaltLabelIds] : [],
-    category_ids: state.reportCategoryIds ? [...state.reportCategoryIds] : []
-  };
+  try {
+    const res = await fetch('/api/report-presets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: cleanName,
+        label_ids: labelIds,
+        category_ids: categoryIds
+      })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      showToast && showToast(err.error || 'Fehler beim Speichern', 'error');
+      return;
+    }
+    const saved = await res.json();
+    
+    // Refresh presets from API
+    const updated = await fetch('/api/report-presets').then(r => r.json());
+    state.reportPresets = updated;
+    saveReportPresetsToStorage(updated);
 
-  if (existingIndex >= 0) {
-    presets[existingIndex] = presetObj;
-  } else {
-    presets.push(presetObj);
+    state.activeReportPresetName = cleanName;
+    renderReportPresetSelect();
+    showToast && showToast(`Preset „${cleanName}“ gespeichert`, 'success');
+  } catch (e) {
+    console.error('Fehler beim Speichern des Report-Presets:', e);
+    showToast && showToast('Fehler beim Speichern des Presets', 'error');
   }
-
-  saveReportPresetsToStorage(presets);
-  state.reportPresets = presets;
-  state.activeReportPresetName = cleanName;
-  renderReportPresetSelect();
-  showToast && showToast(`Preset „${cleanName}“ gespeichert`, 'success');
 }
 
-function deleteCurrentReportPreset() {
+async function deleteCurrentReportPreset() {
   if (!state.activeReportPresetName) return;
   if (!confirm(`Soll das Preset „${state.activeReportPresetName}“ wirklich gelöscht werden?`)) return;
 
-  let presets = getSavedReportPresets();
-  presets = presets.filter(p => p.name !== state.activeReportPresetName);
-  saveReportPresetsToStorage(presets);
+  const preset = (state.reportPresets || []).find(p => p.name === state.activeReportPresetName);
+  if (preset && preset.id) {
+    try {
+      const res = await fetch(`/api/report-presets/${preset.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        showToast && showToast('Fehler beim Löschen des Presets auf dem Server', 'error');
+      }
+    } catch (e) {
+      console.error('Fehler beim Löschen des Presets:', e);
+    }
+  }
+
+  // Update local presets
+  let presets = (state.reportPresets || []).filter(p => p.name !== state.activeReportPresetName);
   state.reportPresets = presets;
+  saveReportPresetsToStorage(presets);
   state.activeReportPresetName = '';
   renderReportPresetSelect();
   showToast && showToast('Preset gelöscht', 'info');
@@ -5392,8 +5470,10 @@ async function loadUnterhaltView() {
   }
 
   if (!state.reportPresets || state.reportPresets.length === 0) {
-    state.reportPresets = getSavedReportPresets();
+    await getReportPresetsFromApi();
   }
+  // Auto-sync existing local presets from this browser to DB if any
+  syncLocalReportPresetsToBackend();
 
   renderUnterhaltLabelChips();
   renderReportCategoryChips();
@@ -9087,7 +9167,6 @@ function openCreateAccountModal() {
   document.getElementById('acc-input-fints-user').value = '';
   document.getElementById('acc-input-fints-iban').value = '';
   document.getElementById('acc-input-fints-pin').value = '';
-  document.getElementById('acc-fints-pin-status').classList.add('hidden');
   document.getElementById('fints-discover-msg').textContent = '';
   document.getElementById('modal-account-title').textContent = 'Neues Konto anlegen';
 
@@ -9121,11 +9200,6 @@ function editAccount(id) {
   document.getElementById('acc-input-fints-user').value = acc.fints_user_id || '';
   document.getElementById('acc-input-fints-iban').value = acc.fints_iban || '';
   document.getElementById('acc-input-fints-pin').value = '';
-  const pinStatusEl = document.getElementById('acc-fints-pin-status');
-  if (pinStatusEl) {
-    if (acc.fints_has_pin) pinStatusEl.classList.remove('hidden');
-    else pinStatusEl.classList.add('hidden');
-  }
   const discMsg = document.getElementById('fints-discover-msg');
   if (discMsg) discMsg.textContent = '';
 
@@ -9524,11 +9598,6 @@ async function saveAccount(e) {
     fints_user_id: document.getElementById('acc-input-fints-user')?.value.trim() || '',
     fints_iban: document.getElementById('acc-input-fints-iban')?.value.trim() || ''
   };
-
-  const fintsPin = document.getElementById('acc-input-fints-pin')?.value;
-  if (fintsPin) {
-    payload.fints_pin = fintsPin;
-  }
 
   const assistBal = document.getElementById('acc-assistant-balance')?.value;
   if (assistBal !== '' && !isNaN(parseFloat(assistBal))) {
@@ -10521,7 +10590,7 @@ const HELP_CATALOG = {
       <p class="mb-3">Startet den verschlüsselten Online-Abruf von Umsätzen direkt von den Bankservern (HBCI/FinTS 3.0).</p>
       <ul class="list-disc pl-4 space-y-1.5 mb-3 text-slate-600">
         <li>Wähle das abzurufende Bankkonto aus.</li>
-        <li>Gib deine Online-PIN ein (wird sicher übertragen und niemals dauerhaft im Klartext gespeichert).</li>
+        <li>Gib deine Online-PIN ein (wird für den Abruf verwendet und nicht auf dem Server gespeichert).</li>
         <li>Bestätige die pushTAN auf deinem Smartphone, falls die Bank eine Freigabe anfordert.</li>
       </ul>
     `
@@ -12436,13 +12505,7 @@ function onFinTSSyncAccountChange() {
     ${acc.fints_iban ? `<div><b>IBAN:</b> ${escapeHtml(acc.fints_iban)}</div>` : ''}
   `;
 
-  if (acc.fints_has_pin) {
-    details += `<div class="text-emerald-700 font-semibold mt-1">✓ PIN ist sicher auf dem Server gespeichert (muss nicht erneut eingegeben werden)</div>`;
-    document.getElementById('fints-sync-pin').placeholder = 'Gespeicherte PIN verwenden (oder neue PIN eingeben)';
-  } else {
-    details += `<div class="text-amber-700 font-semibold mt-1">PIN erforderlich für die Synchronisation</div>`;
-    document.getElementById('fints-sync-pin').placeholder = 'Online-Banking PIN';
-  }
+  document.getElementById('fints-sync-pin').placeholder = 'Online-Banking PIN eingeben';
 
   infoBox.innerHTML = details;
   refreshIcons();
@@ -12509,8 +12572,14 @@ async function testAndDiscoverFinTS() {
 async function startFinTSSync() {
   const accId = parseInt(document.getElementById('fints-sync-account-select').value);
   const days = parseInt(document.getElementById('fints-sync-days').value) || 90;
-  const pin = document.getElementById('fints-sync-pin').value;
-  const savePin = document.getElementById('fints-save-pin-checkbox').checked;
+  const pinInput = document.getElementById('fints-sync-pin');
+  const pin = (pinInput?.value || '').trim();
+
+  if (!pin) {
+    alert('Bitte gib deine Online-Banking PIN ein.');
+    pinInput?.focus();
+    return;
+  }
 
   const formEl = document.getElementById('fints-sync-form');
   const progEl = document.getElementById('fints-sync-progress');
@@ -12537,8 +12606,7 @@ async function startFinTSSync() {
       body: JSON.stringify({
         account_id: accId,
         days: days,
-        pin: pin || undefined,
-        save_pin: savePin
+        pin: pin
       })
     });
     const data = await res.json();

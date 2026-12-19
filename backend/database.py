@@ -277,6 +277,14 @@ def init_db_connection(conn):
             FOREIGN KEY (payee_id) REFERENCES payees(id) ON DELETE SET NULL
         );
 
+        CREATE TABLE IF NOT EXISTS report_presets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE,
+            label_ids_json TEXT DEFAULT '[]',
+            category_ids_json TEXT DEFAULT '[]',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+
         -- Performance Indexes
         CREATE INDEX IF NOT EXISTS idx_transactions_account_date ON transactions(account_id, date DESC);
         CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date DESC);

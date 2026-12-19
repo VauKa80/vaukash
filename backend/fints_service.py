@@ -766,13 +766,9 @@ def run_sync_thread(task_id: str, account_id: int, pin: str, days: int, conn_fac
         if not blz or not server or not user_id:
             raise Exception("FinTS-Konfiguration unvollständig (BLZ, Server oder Benutzerkennung fehlt).")
 
-        effective_pin = pin
+        effective_pin = (pin or "").strip()
         if not effective_pin:
-            pin_enc = acc_row["fints_pin_enc"]
-            if pin_enc:
-                effective_pin = decrypt_pin(pin_enc)
-        if not effective_pin:
-            raise Exception("Keine PIN übergeben oder gespeichert.")
+            raise Exception("Keine PIN übergeben. Bitte gib deine Banking-PIN für die Synchronisation ein.")
 
         with _SYNC_LOCK:
             task["status"] = "running"
@@ -1006,20 +1002,10 @@ def run_sync_thread(task_id: str, account_id: int, pin: str, days: int, conn_fac
                 pass
 
 
-def start_sync_task(account_id: int, pin: str = None, days: int = 90, save_pin: bool = False, conn=None, conn_factory=None, on_finish=None):
-    if save_pin and pin:
-        should_close = False
-        active_conn = conn
-        if not active_conn:
-            active_conn = conn_factory() if conn_factory else get_db()
-            should_close = not bool(conn_factory)
-        try:
-            cur = active_conn.cursor()
-            cur.execute("UPDATE accounts SET fints_pin_enc = ? WHERE id = ?", (encrypt_pin(pin), account_id))
-            active_conn.commit()
-        finally:
-            if should_close:
-                active_conn.close()
+def start_sync_task(account_id: int, pin: str = None, days: int = 90, conn=None, conn_factory=None, on_finish=None):
+    clean_pin = (pin or "").strip()
+    if not clean_pin:
+        raise ValueError("Bitte gib deine Banking-PIN für die Synchronisation ein.")
 
     task_id = str(uuid.uuid4())
     task = {
@@ -1044,7 +1030,7 @@ def start_sync_task(account_id: int, pin: str = None, days: int = 90, save_pin: 
             del SYNC_TASKS[tid]
         SYNC_TASKS[task_id] = task
 
-    t = threading.Thread(target=run_sync_thread, args=(task_id, account_id, pin, days, conn_factory, on_finish), daemon=True)
+    t = threading.Thread(target=run_sync_thread, args=(task_id, account_id, clean_pin, days, conn_factory, on_finish), daemon=True)
     t.start()
     return task_id
 

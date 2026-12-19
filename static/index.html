@@ -4305,11 +4305,8 @@
 
           <div id="fints-pin-prompt-box">
             <label class="block font-medium text-slate-700 mb-1">Online-Banking PIN</label>
-            <input type="password" id="fints-sync-pin" placeholder="PIN für dieses Konto eingeben" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg">
-            <label class="flex items-center gap-2 mt-1.5 cursor-pointer">
-              <input type="checkbox" id="fints-save-pin-checkbox" class="rounded text-blue-600 focus:ring-blue-500">
-              <span class="text-[11px] text-slate-600">PIN verschlüsselt auf dem Server speichern (für künftige Synchronisationen)</span>
-            </label>
+            <input type="password" id="fints-sync-pin" placeholder="Online-Banking PIN eingeben" required class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg">
+            <p class="text-[11px] text-slate-500 mt-1">Die PIN wird für diesen Abruf verwendet und nicht auf dem Server gespeichert.</p>
           </div>
 
           <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
@@ -4555,11 +4552,8 @@
                     <input type="text" id="acc-input-fints-iban" placeholder="DE..." class="w-full p-2 text-xs bg-white border border-slate-200 rounded-lg font-mono">
                   </div>
                   <div>
-                    <label class="block text-[11px] font-medium text-slate-700 mb-0.5">Online-Banking PIN</label>
-                    <input type="password" id="acc-input-fints-pin" autocomplete="new-password" placeholder="•••••• (leer = unverändert)" class="w-full p-2 text-xs bg-white border border-slate-200 rounded-lg">
-                    <div id="acc-fints-pin-status" class="text-[10px] text-emerald-600 mt-1 font-medium flex items-center gap-1 hidden">
-                      <i data-lucide="check-circle" class="w-3 h-3"></i> PIN sicher hinterlegt
-                    </div>
+                    <label class="block text-[11px] font-medium text-slate-700 mb-0.5">Online-Banking PIN (nur für Verbindungstest)</label>
+                    <input type="password" id="acc-input-fints-pin" autocomplete="new-password" placeholder="PIN für Test eingeben (wird nicht gespeichert)" class="w-full p-2 text-xs bg-white border border-slate-200 rounded-lg">
                   </div>
                 </div>
 
