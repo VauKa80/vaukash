@@ -125,6 +125,7 @@ body {
 
   #app-sidebar.sidebar-collapsed .sidebar-text,
   #app-sidebar.sidebar-collapsed .sidebar-accounts,
+  #app-sidebar.sidebar-collapsed .sidebar-version,
   #app-sidebar.sidebar-collapsed .sidebar-badge,
   #app-sidebar.sidebar-collapsed #btn-sidebar-dashboard-edit {
     display: none !important;

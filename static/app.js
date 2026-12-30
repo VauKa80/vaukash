@@ -10674,7 +10674,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeQuickPopovers();
     closeHelpModal();
-    ['modal-transaction', 'modal-rule', 'modal-recurring-rule', 'modal-payee', 'modal-auto-rule', 'modal-bulk-edit', 'modal-category', 'modal-account', 'modal-label', 'modal-save-filter', 'modal-budget', 'modal-budget-suggestion', 'modal-split-transaction', 'modal-amortization-form', 'modal-amortization-detail', 'modal-amortization-link-tx', 'modal-fints-sync', 'modal-day-details', 'modal-tx-drilldown'].forEach(closeModal);
+    ['modal-transaction', 'modal-rule', 'modal-recurring-rule', 'modal-payee', 'modal-auto-rule', 'modal-bulk-edit', 'modal-category', 'modal-account', 'modal-label', 'modal-save-filter', 'modal-budget', 'modal-budget-suggestion', 'modal-split-transaction', 'modal-amortization-form', 'modal-amortization-detail', 'modal-amortization-link-tx', 'modal-amortization-export', 'modal-fints-sync', 'modal-day-details', 'modal-tx-drilldown'].forEach(closeModal);
   }
 });
 
@@ -11207,6 +11207,9 @@ async function openAmortizationDetailModal(planId) {
     document.getElementById('amort-detail-progress-pct').textContent = `${pct} %`;
     const progressBar = document.getElementById('amort-detail-progress-bar');
     if (progressBar) progressBar.style.width = `${pct}%`;
+
+    const btnExport = document.getElementById('amort-detail-btn-export');
+    if (btnExport) btnExport.onclick = () => openAmortizationExportModal(plan.id);
 
     const btnRecalc = document.getElementById('amort-detail-btn-recalc');
     if (btnRecalc) btnRecalc.onclick = () => recalculateAmortizationPlan(plan.id);
@@ -12088,6 +12091,444 @@ async function populateAmortizationInstallmentSelect(selectedInstallmentId = nul
   } catch (err) {
     console.error('Fehler beim Befüllen des Tilgungsratenselects:', err);
   }
+}
+
+// ============================================================================
+// TILGUNGSPLÄNE PDF EXPORT
+// ============================================================================
+
+function openAmortizationExportModal(selectedPlanId = null) {
+  const planSelect = document.getElementById('amort-export-plan-select');
+  if (planSelect) {
+    const plans = state.amortizationPlans || [];
+    let options = '<option value="all">Alle Tilgungspläne (Gesamtübersicht)</option>';
+    plans.forEach(p => {
+      const isSel = (selectedPlanId && String(p.id) === String(selectedPlanId));
+      options += `<option value="${p.id}" ${isSel ? 'selected' : ''}>${escapeHtml(p.name)} (${formatCurrency(p.total_amount)})</option>`;
+    });
+    planSelect.innerHTML = options;
+    if (selectedPlanId) {
+      planSelect.value = String(selectedPlanId);
+    }
+  }
+
+  // Set default preset to current_year
+  const presetSelect = document.getElementById('amort-export-preset-select');
+  if (presetSelect) {
+    presetSelect.value = 'current_year';
+  }
+  onAmortExportPresetChange();
+
+  openModal('modal-amortization-export');
+  if (window.lucide) lucide.createIcons();
+}
+
+function onAmortExportPresetChange() {
+  const preset = document.getElementById('amort-export-preset-select')?.value || 'current_year';
+  const startInput = document.getElementById('amort-export-start');
+  const endInput = document.getElementById('amort-export-end');
+  if (!startInput || !endInput) return;
+
+  const now = new Date();
+  const currentYear = now.getFullYear();
+
+  if (preset === 'current_year') {
+    startInput.value = `${currentYear}-01-01`;
+    endInput.value = `${currentYear}-12-31`;
+  } else if (preset === 'previous_year') {
+    startInput.value = `${currentYear - 1}-01-01`;
+    endInput.value = `${currentYear - 1}-12-31`;
+  } else if (preset === 'all') {
+    startInput.value = '';
+    endInput.value = '';
+  }
+}
+
+async function generateAmortizationPDF() {
+  const planSelectVal = document.getElementById('amort-export-plan-select')?.value || 'all';
+  const startDate = document.getElementById('amort-export-start')?.value || '';
+  const endDate = document.getElementById('amort-export-end')?.value || '';
+
+  const jsPDFClass = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : window.jsPDF;
+  if (!jsPDFClass) {
+    alert('Die PDF-Bibliothek konnte nicht geladen werden.');
+    return;
+  }
+
+  // Fetch full details of target plan(s)
+  let plansToExport = [];
+  try {
+    if (planSelectVal === 'all') {
+      const listRes = await fetch('/api/amortization-plans').then(r => r.json());
+      const plans = Array.isArray(listRes) ? listRes : [];
+      if (plans.length === 0) {
+        alert('Keine Tilgungspläne vorhanden.');
+        return;
+      }
+      // Fetch full details for each plan in parallel
+      plansToExport = await Promise.all(
+        plans.map(p => fetch(`/api/amortization-plans/${p.id}`).then(r => r.json()).catch(() => null))
+      );
+      plansToExport = plansToExport.filter(Boolean);
+    } else {
+      const singlePlan = await fetch(`/api/amortization-plans/${planSelectVal}`).then(r => r.json());
+      if (!singlePlan || singlePlan.error) {
+        alert('Der ausgewählte Tilgungsplan konnte nicht geladen werden.');
+        return;
+      }
+      plansToExport = [singlePlan];
+    }
+  } catch (err) {
+    console.error('Fehler beim Laden der Tilgungsplandaten für PDF:', err);
+    alert('Fehler beim Laden der Tilgungsplandaten.');
+    return;
+  }
+
+  if (plansToExport.length === 0) {
+    alert('Keine Tilgungsplandaten zum Exportieren gefunden.');
+    return;
+  }
+
+  // Filter installments by date range
+  const isAllPeriod = !startDate && !endDate;
+  let periodLabel = 'Gesamte Kreditlaufzeit';
+  if (startDate && endDate) {
+    periodLabel = `${formatDateDE(startDate)} bis ${formatDateDE(endDate)}`;
+  } else if (startDate) {
+    periodLabel = `Ab ${formatDateDE(startDate)}`;
+  } else if (endDate) {
+    periodLabel = `Bis ${formatDateDE(endDate)}`;
+  }
+
+  // Process data for export
+  let totalPeriodPrincipal = 0;
+  let totalPeriodInterest = 0;
+  let totalPeriodInstallments = 0;
+  let totalRemainingBalance = 0;
+
+  const processedPlans = plansToExport.map(plan => {
+    const allInst = plan.installments || [];
+    // Sort installments by number
+    allInst.sort((a, b) => (a.installment_number || 0) - (b.installment_number || 0));
+
+    // Remaining balance at end of selected period:
+    // If period filter is set, the remaining balance after the last installment up to endDate.
+    // If no installments up to endDate, it's the original loan amount.
+    // If beyond last installment, it's the final remaining balance (e.g. 0).
+    let periodEndBalance = null;
+    let upToCutoffInst = allInst;
+    if (endDate) {
+      upToCutoffInst = allInst.filter(i => (i.due_date || '') <= endDate);
+    }
+
+    if (upToCutoffInst.length > 0) {
+      // Balance after latest installment in cutoff
+      const lastCutoff = upToCutoffInst[upToCutoffInst.length - 1];
+      periodEndBalance = typeof lastCutoff.remaining_balance === 'number' 
+        ? lastCutoff.remaining_balance 
+        : parseFloat(lastCutoff.remaining_balance || 0);
+    } else {
+      // Prior to first installment, remaining balance is original total amount
+      periodEndBalance = parseFloat(plan.total_amount || 0);
+    }
+
+    // Filter installments falling strictly within [startDate, endDate]
+    const filteredInst = allInst.filter(inst => {
+      const d = inst.due_date || '';
+      if (startDate && d < startDate) return false;
+      if (endDate && d > endDate) return false;
+      return true;
+    });
+
+    const sumPrincipal = filteredInst.reduce((sum, i) => sum + (parseFloat(i.principal_amount) || 0), 0);
+    const sumInterest = filteredInst.reduce((sum, i) => sum + (parseFloat(i.interest_amount) || 0), 0);
+    const sumTotal = filteredInst.reduce((sum, i) => sum + (parseFloat(i.amount) || 0), 0);
+
+    totalPeriodPrincipal += sumPrincipal;
+    totalPeriodInterest += sumInterest;
+    totalPeriodInstallments += sumTotal;
+    totalRemainingBalance += (periodEndBalance || 0);
+
+    return {
+      plan,
+      installments: filteredInst,
+      sumPrincipal,
+      sumInterest,
+      sumTotal,
+      periodEndBalance,
+      allInstCount: allInst.length
+    };
+  });
+
+  // Create PDF Document
+  const doc = new jsPDFClass({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4'
+  });
+
+  const primaryBlue = [37, 99, 235];   // blue-600
+  const darkSlate = [15, 23, 42];      // slate-900
+  const slate600 = [71, 85, 105];     // slate-600
+  const mutedSlate = [100, 116, 139];  // slate-500
+  const greenPaid = [22, 101, 52];     // emerald-800
+  const borderGray = [226, 232, 240];  // slate-200
+
+  // 1. Header Title & App Name
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+  doc.setTextColor(primaryBlue[0], primaryBlue[1], primaryBlue[2]);
+  const mainTitle = plansToExport.length === 1 
+    ? `Tilgungsübersicht: ${plansToExport[0].name}` 
+    : 'Tilgungspläne & Ratenkredite Übersicht';
+  doc.text(mainTitle, 14, 18);
+
+  // Subtitle / Period & Creation metadata
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(darkSlate[0], darkSlate[1], darkSlate[2]);
+  doc.text(`Auswertungszeitraum: ${periodLabel}`, 14, 25);
+
+  const nowStr = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(mutedSlate[0], mutedSlate[1], mutedSlate[2]);
+  doc.text(`Erstellt am: ${nowStr} Uhr | VauKash Finanzmanager`, 14, 30);
+
+  // 2. Summary KPI Cards Banner
+  // Draw 3 boxes side by side: [Tilgungsanteil], [Zinsaufwand], [Verbleibende Tilgungssumme (Restschuld)]
+  const boxY = 34;
+  const boxW = 58;
+  const boxH = 18;
+  const gap = 4;
+
+  // Box 1: Tilgung
+  doc.setFillColor(239, 246, 255); // blue-50
+  doc.setDrawColor(191, 219, 254); // blue-200
+  doc.roundedRect(14, boxY, boxW, boxH, 2, 2, 'FD');
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(mutedSlate[0], mutedSlate[1], mutedSlate[2]);
+  doc.text('GELEISTETE TILGUNG', 17, boxY + 5.5);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(primaryBlue[0], primaryBlue[1], primaryBlue[2]);
+  doc.text(formatCurrency(totalPeriodPrincipal), 17, boxY + 12);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(mutedSlate[0], mutedSlate[1], mutedSlate[2]);
+  doc.text('im ausgewählten Zeitraum', 17, boxY + 15.5);
+
+  // Box 2: Zinsen
+  const box2X = 14 + boxW + gap;
+  doc.setFillColor(255, 251, 235); // amber-50
+  doc.setDrawColor(253, 230, 138); // amber-200
+  doc.roundedRect(box2X, boxY, boxW, boxH, 2, 2, 'FD');
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(mutedSlate[0], mutedSlate[1], mutedSlate[2]);
+  doc.text('GEZAHLTE ZINSEN', box2X + 3, boxY + 5.5);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(180, 83, 9); // amber-700
+  doc.text(formatCurrency(totalPeriodInterest), box2X + 3, boxY + 12);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(mutedSlate[0], mutedSlate[1], mutedSlate[2]);
+  doc.text(`Gesamtraten: ${formatCurrency(totalPeriodInstallments)}`, box2X + 3, boxY + 15.5);
+
+  // Box 3: Verbleibende Tilgungssumme
+  const box3X = box2X + boxW + gap;
+  doc.setFillColor(254, 242, 242); // rose-50
+  doc.setDrawColor(254, 202, 202); // rose-200
+  doc.roundedRect(box3X, boxY, boxW, boxH, 2, 2, 'FD');
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(mutedSlate[0], mutedSlate[1], mutedSlate[2]);
+  doc.text('VERBLEIBENDE RESTSCHULD', box3X + 3, boxY + 5.5);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(190, 18, 60); // rose-700
+  doc.text(formatCurrency(totalRemainingBalance), box3X + 3, boxY + 12);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(mutedSlate[0], mutedSlate[1], mutedSlate[2]);
+  doc.text(endDate ? `Stichtag: ${formatDateDE(endDate)}` : 'Stand: Aktuell / Laufzeitende', box3X + 3, boxY + 15.5);
+
+  let currentY = boxY + boxH + 8;
+
+  // 3. Overall Summary Table if multiple plans selected
+  if (processedPlans.length > 1) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(darkSlate[0], darkSlate[1], darkSlate[2]);
+    doc.text('Zusammenfassung aller Tilgungspläne', 14, currentY);
+
+    const summaryRows = processedPlans.map(item => [
+      item.plan.name,
+      `${item.plan.interest_rate > 0 ? item.plan.interest_rate + ' %' : '0,0 %'}`,
+      `${item.installments.length} von ${item.allInstCount}`,
+      formatCurrency(item.sumPrincipal),
+      formatCurrency(item.sumInterest),
+      formatCurrency(item.sumTotal),
+      formatCurrency(item.periodEndBalance)
+    ]);
+
+    doc.autoTable({
+      startY: currentY + 3,
+      head: [['Tilgungsplan', 'Zinssatz', 'Raten', 'Tilgung', 'Zinsen', 'Gesamtrate', 'Verbl. Restschuld']],
+      body: summaryRows,
+      foot: [
+        [
+          { content: 'Gesamt:', colSpan: 3, styles: { fontStyle: 'bold', halign: 'right' } },
+          { content: formatCurrency(totalPeriodPrincipal), styles: { fontStyle: 'bold', halign: 'right' } },
+          { content: formatCurrency(totalPeriodInterest), styles: { fontStyle: 'bold', halign: 'right' } },
+          { content: formatCurrency(totalPeriodInstallments), styles: { fontStyle: 'bold', halign: 'right' } },
+          { content: formatCurrency(totalRemainingBalance), styles: { fontStyle: 'bold', halign: 'right' } }
+        ]
+      ],
+      theme: 'grid',
+      headStyles: {
+        fillColor: primaryBlue,
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 8.5
+      },
+      footStyles: {
+        fillColor: [239, 246, 255], // blue-50
+        textColor: primaryBlue,
+        fontStyle: 'bold',
+        fontSize: 8.5
+      },
+      styles: {
+        font: 'helvetica',
+        fontSize: 8,
+        cellPadding: 2.5
+      },
+      columnStyles: {
+        0: { cellWidth: 50 },
+        1: { cellWidth: 16, halign: 'center' },
+        2: { cellWidth: 20, halign: 'center' },
+        3: { cellWidth: 24, halign: 'right' },
+        4: { cellWidth: 22, halign: 'right' },
+        5: { cellWidth: 25, halign: 'right' },
+        6: { cellWidth: 25, halign: 'right' }
+      }
+    });
+
+    currentY = doc.lastAutoTable.finalY + 10;
+  }
+
+  // 4. Detail Table for each Plan
+  processedPlans.forEach((item, pIndex) => {
+    // If not first plan or if table would be too close to page end, start on new page or check space
+    if (currentY > doc.internal.pageSize.height - 45) {
+      doc.addPage();
+      currentY = 18;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(darkSlate[0], darkSlate[1], darkSlate[2]);
+    const planHeader = `${item.plan.name} — Ursprünglicher Betrag: ${formatCurrency(item.plan.total_amount)} (${item.plan.interest_rate > 0 ? item.plan.interest_rate + ' % p.a.' : '0 % Finanzierung'})`;
+    doc.text(planHeader, 14, currentY);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(mutedSlate[0], mutedSlate[1], mutedSlate[2]);
+    const planSub = `Im Zeitraum: ${item.installments.length} Raten | Tilgung: ${formatCurrency(item.sumPrincipal)} | Zinsen: ${formatCurrency(item.sumInterest)} | Verbleibende Restschuld: ${formatCurrency(item.periodEndBalance)}`;
+    doc.text(planSub, 14, currentY + 4.5);
+
+    if (item.installments.length === 0) {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(8.5);
+      doc.setTextColor(mutedSlate[0], mutedSlate[1], mutedSlate[2]);
+      doc.text('Keine Fälligkeiten im gewählten Zeitraum vorhanden.', 14, currentY + 11);
+      currentY += 16;
+      return;
+    }
+
+    const instRows = item.installments.map(inst => {
+      const isPaid = (inst.status === 'paid');
+      const statusLabel = isPaid ? 'Bezahlt' : 'Offen';
+      return [
+        `#${inst.installment_number}`,
+        formatDateDE(inst.due_date),
+        formatCurrency(inst.amount),
+        formatCurrency(inst.principal_amount),
+        formatCurrency(inst.interest_amount),
+        formatCurrency(inst.remaining_balance),
+        statusLabel
+      ];
+    });
+
+    doc.autoTable({
+      startY: currentY + 6.5,
+      showFoot: 'lastPage',
+      head: [['Rate', 'Fälligkeit', 'Gesamtrate', 'Tilgung', 'Zinsanteil', 'Restschuld', 'Status']],
+      body: instRows,
+      foot: [
+        [
+          { content: 'Summe Zeitraum:', colSpan: 2, styles: { fontStyle: 'bold', halign: 'right' } },
+          { content: formatCurrency(item.sumTotal), styles: { fontStyle: 'bold', halign: 'right' } },
+          { content: formatCurrency(item.sumPrincipal), styles: { fontStyle: 'bold', halign: 'right' } },
+          { content: formatCurrency(item.sumInterest), styles: { fontStyle: 'bold', halign: 'right' } },
+          { content: formatCurrency(item.periodEndBalance), styles: { fontStyle: 'bold', halign: 'right' } },
+          { content: '', styles: { halign: 'center' } }
+        ]
+      ],
+      theme: 'striped',
+      headStyles: {
+        fillColor: slate600,
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 8
+      },
+      footStyles: {
+        fillColor: [241, 245, 249], // slate-100
+        textColor: darkSlate,
+        fontStyle: 'bold',
+        fontSize: 8.5
+      },
+      styles: {
+        font: 'helvetica',
+        fontSize: 7.5,
+        cellPadding: 2.2
+      },
+      columnStyles: {
+        0: { cellWidth: 16, halign: 'center' },
+        1: { cellWidth: 26, halign: 'center' },
+        2: { cellWidth: 28, halign: 'right' },
+        3: { cellWidth: 32, halign: 'right' },
+        4: { cellWidth: 28, halign: 'right' },
+        5: { cellWidth: 32, halign: 'right' },
+        6: { cellWidth: 20, halign: 'center' }
+      },
+      didDrawPage: function(pageData) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(148, 163, 184);
+        doc.text(
+          `VauKash Tilgungsplan | ${periodLabel} | Seite ${pageData.pageNumber}`,
+          doc.internal.pageSize.width / 2,
+          doc.internal.pageSize.height - 8,
+          { align: 'center' }
+        );
+      }
+    });
+
+    currentY = doc.lastAutoTable.finalY + 9;
+  });
+
+  // Filename formatting
+  const sanitizedPlanName = (plansToExport.length === 1 
+    ? plansToExport[0].name.toLowerCase().replace(/[^a-z0-9_-]/g, '_') 
+    : 'alle_tilgungsplaene');
+  const fileDate = new Date().toISOString().slice(0, 10);
+  const filename = `tilgungsplan_${sanitizedPlanName}_${fileDate}.pdf`;
+
+  doc.save(filename);
+  closeModal('modal-amortization-export');
 }
 
 // ============================================================================

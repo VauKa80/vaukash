@@ -116,12 +116,14 @@ def init_db_connection(conn):
             notes TEXT DEFAULT '',
             hash TEXT UNIQUE, -- sha256 of core fields for deduplication
             payee_id INTEGER DEFAULT NULL,
+            split_parent_id INTEGER DEFAULT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
             FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
             FOREIGN KEY (transfer_account_id) REFERENCES accounts(id) ON DELETE SET NULL,
             FOREIGN KEY (transfer_tx_id) REFERENCES transactions(id) ON DELETE SET NULL,
-            FOREIGN KEY (payee_id) REFERENCES payees(id) ON DELETE SET NULL
+            FOREIGN KEY (payee_id) REFERENCES payees(id) ON DELETE SET NULL,
+            FOREIGN KEY (split_parent_id) REFERENCES split_originals(id) ON DELETE SET NULL
         );
 
         CREATE TABLE IF NOT EXISTS transaction_labels (
@@ -289,9 +291,6 @@ def init_db_connection(conn):
         CREATE INDEX IF NOT EXISTS idx_transactions_account_date ON transactions(account_id, date DESC);
         CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date DESC);
         CREATE INDEX IF NOT EXISTS idx_transactions_category_date ON transactions(category_id, date);
-        CREATE INDEX IF NOT EXISTS idx_transactions_split_parent ON transactions(split_parent_id);
-        CREATE INDEX IF NOT EXISTS idx_transactions_transfer_tx ON transactions(transfer_tx_id);
-        CREATE INDEX IF NOT EXISTS idx_transactions_payee_id ON transactions(payee_id);
         CREATE INDEX IF NOT EXISTS idx_tx_labels_label_id ON transaction_labels(label_id);
         CREATE INDEX IF NOT EXISTS idx_categories_parent ON categories(parent_id);
         CREATE INDEX IF NOT EXISTS idx_amort_installments_plan ON amortization_installments(plan_id);
@@ -390,9 +389,15 @@ def init_db_connection(conn):
 
         if "payee_id" not in tx_cols:
             cur.execute("ALTER TABLE transactions ADD COLUMN payee_id INTEGER DEFAULT NULL REFERENCES payees(id) ON DELETE SET NULL")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_transactions_payee_id ON transactions(payee_id)")
 
         if "split_parent_id" not in tx_cols:
             cur.execute("ALTER TABLE transactions ADD COLUMN split_parent_id INTEGER DEFAULT NULL REFERENCES split_originals(id) ON DELETE SET NULL")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_transactions_split_parent ON transactions(split_parent_id)")
+
+        if "transfer_tx_id" not in tx_cols:
+            cur.execute("ALTER TABLE transactions ADD COLUMN transfer_tx_id INTEGER DEFAULT NULL REFERENCES transactions(id) ON DELETE SET NULL")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_transactions_transfer_tx ON transactions(transfer_tx_id)")
 
         # Migration check: ensure rollover columns exist in budgets
         cur.execute("PRAGMA table_info(budgets)")
@@ -406,6 +411,10 @@ def init_db_connection(conn):
 
         # Ensure default payees (e.g. Amazon) exist
         seed_default_payees_if_needed(conn)
+
+        if "hash" not in tx_cols:
+            cur.execute("ALTER TABLE transactions ADD COLUMN hash TEXT DEFAULT NULL")
+            cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_hash ON transactions(hash)")
 
         # Ensure all transactions have valid deduplication hashes
         cur.execute("SELECT id, account_id, date, amount, payee, purpose FROM transactions WHERE hash IS NULL")

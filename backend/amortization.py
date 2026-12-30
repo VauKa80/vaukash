@@ -129,32 +129,42 @@ def calculate_installments(total_amount, interest_rate, num_installments=None, s
         else:
             base_principal = round(total_amount / num_installments, 2)
 
-        for i in range(1, num_installments + 1):
-            due_dt = add_period(start_dt, i - 1, frequency)
+        inst_counter = 1
+        for p_idx in range(1, num_installments + 1):
+            due_dt = add_period(start_dt, p_idx - 1, frequency)
             due_date_str = due_dt.strftime("%Y-%m-%d")
 
-            if i < num_installments:
+            if p_idx < num_installments:
                 principal = round(min(current_balance, base_principal), 2)
                 current_balance = max(0.0, round(current_balance - principal, 2))
             else:
                 principal = current_balance
                 current_balance = 0.0
 
-            if due_dt.month == 12 or frequency == 'yearly':
-                interest = round(current_balance * (interest_rate / 100.0), 2)
-            else:
-                interest = 0.0
-
-            amount = round(principal + interest, 2)
-
+            # 1. Regular principal installment
             installments.append({
-                "installment_number": i,
+                "installment_number": inst_counter,
                 "due_date": due_date_str,
-                "amount": amount,
+                "amount": principal,
                 "principal_amount": principal,
-                "interest_amount": interest,
+                "interest_amount": 0.0,
                 "remaining_balance": current_balance
             })
+            inst_counter += 1
+
+            # 2. Separate December / Year-end interest installment if interest is due
+            if (due_dt.month == 12 or frequency == 'yearly') and interest_rate > 0:
+                interest = round(current_balance * (interest_rate / 100.0), 2)
+                if interest > 0:
+                    installments.append({
+                        "installment_number": inst_counter,
+                        "due_date": due_date_str,
+                        "amount": interest,
+                        "principal_amount": 0.0,
+                        "interest_amount": interest,
+                        "remaining_balance": current_balance
+                    })
+                    inst_counter += 1
     else:
         if target_monthly_rate is not None and target_monthly_rate > 0:
             annuity = target_monthly_rate
@@ -588,19 +598,24 @@ def recalculate_plan_installments(conn, plan_id):
                 new_pending.append((plan_id, i, due_dt.strftime("%Y-%m-%d"), amount, principal, 0.0, curr_bal, 'pending', ''))
                 i += 1
     elif interest_type == 'yearly':
+        p_idx = 0
         while curr_bal > 0.001 and i <= max_installments:
-            due_dt = add_period(start_dt, i - 1, frequency)
+            due_dt = add_period(start_dt, (start_num - 1) + p_idx, frequency)
             principal = round(min(curr_bal, base_principal), 2)
             curr_bal = max(0.0, round(curr_bal - principal, 2))
 
-            if due_dt.month == 12 or frequency == 'yearly':
-                interest = round(curr_bal * (interest_rate / 100.0), 2)
-            else:
-                interest = 0.0
-
-            amount = round(principal + interest, 2)
-            new_pending.append((plan_id, i, due_dt.strftime("%Y-%m-%d"), amount, principal, interest, curr_bal, 'pending', ''))
+            # 1. Regular principal installment
+            new_pending.append((plan_id, i, due_dt.strftime("%Y-%m-%d"), principal, principal, 0.0, curr_bal, 'pending', ''))
             i += 1
+
+            # 2. Separate December / Year-end interest installment if interest is due
+            if (due_dt.month == 12 or frequency == 'yearly') and interest_rate > 0:
+                interest = round(curr_bal * (interest_rate / 100.0), 2)
+                if interest > 0:
+                    new_pending.append((plan_id, i, due_dt.strftime("%Y-%m-%d"), interest, 0.0, interest, curr_bal, 'pending', ''))
+                    i += 1
+
+            p_idx += 1
 
     if new_pending:
         cur.executemany("""
