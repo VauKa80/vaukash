@@ -10910,7 +10910,7 @@ function renderAmortizationPlansGrid(plans = null) {
             <div class="bg-blue-600 h-full transition-all duration-500" style="width: ${progressPct}%"></div>
           </div>
           <div class="flex items-center justify-between text-[11px] text-slate-500">
-            <span>Getilgt: <b>${formatCurrency(plan.paid_amount)}</b> von ${formatCurrency(plan.total_cost)}</span>
+            <span>Getilgt: <b>${formatCurrency(plan.paid_principal ?? plan.paid_amount)}</b> von ${formatCurrency(plan.total_amount)}</span>
             <span>Fortschritt: <b>${progressPct}%</b></span>
           </div>
         </div>
@@ -11197,7 +11197,7 @@ async function openAmortizationDetailModal(planId) {
     document.getElementById('amort-detail-total-cost').textContent = formatCurrency(plan.total_cost);
     document.getElementById('amort-detail-total-interest-sub').textContent = `davon ${formatCurrency(plan.total_interest)} Zinsen`;
 
-    document.getElementById('amort-detail-paid-amt').textContent = formatCurrency(plan.paid_amount);
+    document.getElementById('amort-detail-paid-amt').textContent = formatCurrency(plan.paid_principal ?? plan.paid_amount);
     document.getElementById('amort-detail-paid-inst-sub').textContent = `${plan.paid_installments} von ${plan.total_installments} Raten bezahlt`;
 
     document.getElementById('amort-detail-open-amt').textContent = formatCurrency(plan.open_amount);

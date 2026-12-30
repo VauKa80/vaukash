@@ -264,11 +264,14 @@ def get_all_plans(conn):
         paid_inst = int(d["paid_installments"])
         remaining_inst = total_inst - paid_inst
 
-        pct = round((paid_amt / total_cost * 100), 1) if total_cost > 0 else 0.0
+        paid_principal = float(d["paid_principal"])
+        pct = round((paid_principal / total_amt * 100), 1) if total_amt > 0 else 0.0
         if paid_inst == total_inst and total_inst > 0:
             pct = 100.0
 
         d["total_cost"] = round(total_cost, 2)
+        d["paid_principal"] = round(paid_principal, 2)
+        d["paid_interest"] = round(float(d["paid_interest"]), 2)
         d["paid_amount"] = round(paid_amt, 2)
         d["open_amount"] = round(open_amt, 2)
         d["open_total_rate_amount"] = round(open_total_rate_amt, 2)
@@ -331,7 +334,7 @@ def get_plan_details(conn, plan_id):
     paid_count = sum(1 for i in installments if i["status"] == "paid")
     remaining_count = total_count - paid_count
     
-    pct = round((paid_total / total_cost * 100), 1) if total_cost > 0 else 0.0
+    pct = round((paid_principal / total_amt * 100), 1) if total_amt > 0 else 0.0
     if total_count > 0 and paid_count == total_count:
         pct = 100.0
 
