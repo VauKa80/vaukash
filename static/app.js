@@ -12376,7 +12376,17 @@ async function generateAmortizationPDF() {
 
     doc.autoTable({
       startY: currentY + 3,
-      head: [['Tilgungsplan', 'Zinssatz', 'Raten', 'Tilgung', 'Zinsen', 'Gesamtrate', 'Verbl. Restschuld']],
+      head: [
+        [
+          { content: 'Tilgungsplan', styles: { halign: 'left' } },
+          { content: 'Zinssatz', styles: { halign: 'center' } },
+          { content: 'Raten', styles: { halign: 'center' } },
+          { content: 'Tilgung', styles: { halign: 'right' } },
+          { content: 'Zinsen', styles: { halign: 'right' } },
+          { content: 'Gesamtrate', styles: { halign: 'right' } },
+          { content: 'Verbl. Restschuld', styles: { halign: 'right' } }
+        ]
+      ],
       body: summaryRows,
       foot: [
         [
@@ -12406,7 +12416,7 @@ async function generateAmortizationPDF() {
         cellPadding: 2.5
       },
       columnStyles: {
-        0: { cellWidth: 50 },
+        0: { cellWidth: 50, halign: 'left' },
         1: { cellWidth: 16, halign: 'center' },
         2: { cellWidth: 20, halign: 'center' },
         3: { cellWidth: 24, halign: 'right' },
@@ -12465,7 +12475,17 @@ async function generateAmortizationPDF() {
     doc.autoTable({
       startY: currentY + 6.5,
       showFoot: 'lastPage',
-      head: [['Rate', 'Fälligkeit', 'Gesamtrate', 'Tilgung', 'Zinsanteil', 'Restschuld', 'Status']],
+      head: [
+        [
+          { content: 'Rate', styles: { halign: 'center' } },
+          { content: 'Fälligkeit', styles: { halign: 'center' } },
+          { content: 'Gesamtrate', styles: { halign: 'right' } },
+          { content: 'Tilgung', styles: { halign: 'right' } },
+          { content: 'Zinsanteil', styles: { halign: 'right' } },
+          { content: 'Restschuld', styles: { halign: 'right' } },
+          { content: 'Status', styles: { halign: 'center' } }
+        ]
+      ],
       body: instRows,
       foot: [
         [
